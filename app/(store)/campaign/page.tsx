@@ -7,10 +7,18 @@ import { notoKhmer } from '@/lib/fonts';
 export const metadata: Metadata = {
   title: 'Campaigns · Slow Drip',
   description:
-    'Everything Slow Drip is pouring right now: the Songkran seasonal campaign, the outdoor photoshoot, and our reels.',
+    'Everything Slow Drip is pouring right now: Christmas trees to make for someone, the Songkran seasonal campaign, the outdoor photoshoot, and our reels.',
 };
 
 const CAMPAIGNS = [
+  {
+    href: '/christmas',
+    title: 'Make a Tree for Someone',
+    khmer: 'រីករាយបុណ្យណូអែល',
+    desc: 'Our Christmas campaign: decorate a little tree online, send it with a wish, then come and make it for real at the shop.',
+    image: '/asset/christmas/campaign.jpg',
+    cta: 'Decorate a tree',
+  },
   {
     href: '/songkran',
     title: 'Songkran',

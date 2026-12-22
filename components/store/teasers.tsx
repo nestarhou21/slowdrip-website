@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { SectionHeading } from '@/components/store/section-heading';
 import { MarqueeRow } from '@/components/store/photoshoot-gallery';
 import { PHOTOS_ROW_ONE } from '@/lib/photoshoot-data';
-import { notoKhmer } from '@/lib/fonts';
+import { bricolage, notoKhmer } from '@/lib/fonts';
 import { PRIZES, WHEEL_GRADIENT } from '@/lib/spin-data';
 
 const BUTTON_PRIMARY =
@@ -29,6 +29,39 @@ export function PhotoshootTeaser() {
         <Link href="/photoshoot" className={BUTTON_PRIMARY}>
           See the full shoot
         </Link>
+      </div>
+    </section>
+  );
+}
+
+/** Homepage invitation to the Christmas tree maker → /christmas */
+export function ChristmasTeaser() {
+  return (
+    <section className="w-full overflow-hidden bg-[#54102a] text-white">
+      <div className="mx-auto grid max-w-6xl items-center gap-6 px-6 py-16 md:py-20 lg:grid-cols-[1fr_1.3fr] lg:gap-10">
+        <div className="text-center lg:text-left">
+          <h2 className={`${bricolage.className} text-balance text-5xl font-bold leading-[0.98] tracking-tight md:text-6xl`}>
+            Make a tree for someone
+          </h2>
+          <p className="mx-auto mt-5 max-w-[42ch] text-base leading-relaxed text-[#f6dbe2] lg:mx-0">
+            This Christmas, decorate a little tree on your phone, tie a wish to it and send it.
+            Then come and make it for real at Slow Drip.
+          </p>
+          <Link
+            href="/christmas"
+            className="mt-8 inline-block rounded-full bg-white px-8 py-4 text-base font-semibold text-[#54102a] transition-colors hover:bg-[#f6dbe2]"
+          >
+            Decorate a tree
+          </Link>
+        </div>
+        <Image
+          src="/asset/christmas/step-look.webp"
+          alt="Four little Christmas trees, in burgundy, white, brown and pink"
+          width={1040}
+          height={720}
+          sizes="(max-width: 1024px) 95vw, 700px"
+          className="-my-4 w-full"
+        />
       </div>
     </section>
   );

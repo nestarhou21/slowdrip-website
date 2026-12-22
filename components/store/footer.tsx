@@ -13,6 +13,7 @@ const COLUMNS = [
     heading: 'Experience',
     links: [
       { label: 'Campaigns', href: '/campaign' },
+      { label: 'Christmas', href: '/christmas' },
       { label: 'Songkran', href: '/songkran' },
       { label: 'Reels', href: '/reels' },
       { label: 'The Outdoor Shoot', href: '/photoshoot' },

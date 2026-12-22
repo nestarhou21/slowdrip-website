@@ -1,5 +1,5 @@
 import { SlowMoments } from '@/components/store/slow-moments';
-import { PhotoshootTeaser, KnyTeaser, ReelsTeaser, SpinTeaser, MembershipTeaser } from '@/components/store/teasers';
+import { ChristmasTeaser, PhotoshootTeaser, KnyTeaser, ReelsTeaser, SpinTeaser, MembershipTeaser } from '@/components/store/teasers';
 import { Location } from '@/components/store/location';
 import Image from 'next/image';
 
@@ -7,6 +7,7 @@ export default function Home() {
   return (
     <>
       <SlowMoments />
+      <ChristmasTeaser />
 
       {/* Quote band */}
       <div className="relative w-full h-64 md:h-80 overflow-hidden bg-[#1A4B75]">

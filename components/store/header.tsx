@@ -15,6 +15,7 @@ const NAV_LINKS: NavLink[] = [
     label: 'Campaign',
     href: '/campaign',
     children: [
+      { label: 'Christmas', href: '/christmas' },
       { label: 'Songkran', href: '/songkran' },
       { label: 'Photoshoot', href: '/photoshoot' },
       { label: 'Reels', href: '/reels' },
