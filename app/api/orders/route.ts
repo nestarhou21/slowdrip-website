@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { notifyNewOrder } from '@/lib/telegram';
+import { cleanTable } from '@/lib/table';
 import type { Order } from '@/types/order';
 
 const POS_API_URL = process.env.POS_API_URL ?? 'http://localhost:8000/api';
@@ -36,7 +37,10 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { items, customerName, phone, pickupType, address, telegram, sweetness, notes, total, orderId } = body;
 
-    if (!items?.length || !phone || !total) {
+    // Someone at a table can be found without a phone number
+    const table = pickupType === 'dine-in' ? cleanTable(body.table) : null;
+
+    if (!items?.length || (!phone && !table) || !total) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
@@ -48,6 +52,7 @@ export async function POST(req: NextRequest) {
     // Forward to the Slow Drip POS backend so the order shows up
     // in the admin portal as a new online order.
     const posNotes = [
+      table ? `TABLE ${table}` : null,
       sweetness ? `Sweetness: ${sweetness}` : null,
       isDelivery ? `DELIVERY to: ${address.trim()}` : null,
       isDelivery && telegram?.trim() ? `Telegram: ${telegram.trim()}` : null,
@@ -65,7 +70,8 @@ export async function POST(req: NextRequest) {
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
           customer_name: customerName || null,
-          customer_phone: phone,
+          customer_phone: phone || null,
+          table,
           order_type: isDelivery ? 'delivery' : pickupType === 'takeaway' ? 'takeaway' : 'dine_in',
           delivery_address: isDelivery ? address.trim() : null,
           notes: posNotes || null,
@@ -106,6 +112,7 @@ export async function POST(req: NextRequest) {
       createdAt: new Date(),
       customerName,
       phone,
+      table: table ?? undefined,
       pickupType,
       address: isDelivery ? address.trim() : undefined,
       telegram: isDelivery ? telegram?.trim() || undefined : undefined,

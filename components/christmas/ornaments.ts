@@ -957,3 +957,87 @@ export function buildPostcard(to: string, wish: string, gems: boolean) {
   g.userData.dispose = () => { map.dispose(); front.dispose(); };
   return g;
 }
+
+// ─── Gift boxes ────────────────────────────────────────────────────────────
+
+/** Papers for the gift boxes. `print` draws one repeat of the pattern, 256 px square. */
+const PAPERS: Record<string, { ground: string; ribbon: () => THREE.Material; print?: (c: CanvasRenderingContext2D) => void }> = {
+  drops: {
+    ground: '#f6efe2',
+    ribbon: () => velvet(C.burgundy),
+    print: (c) => {
+      c.fillStyle = C.burgundy;
+      for (const [x, y] of [[64, 60], [192, 188]]) {
+        c.beginPath();
+        c.moveTo(x, y - 40);
+        c.bezierCurveTo(x + 8, y - 14, x + 26, y, x + 26, y + 16);
+        c.arc(x, y + 16, 26, 0, Math.PI);
+        c.bezierCurveTo(x - 26, y, x - 8, y - 14, x, y - 40);
+        c.fill();
+      }
+    },
+  },
+  burgundy: {
+    ground: C.burgundy,
+    ribbon: () => once('goldribbon', () => new THREE.MeshStandardMaterial({ color: '#e3bf74', metalness: 0.45, roughness: 0.38, side: THREE.DoubleSide })),
+  },
+  pine: {
+    ground: '#234f39',
+    ribbon: () => once('ivoryribbon', () => new THREE.MeshStandardMaterial({ color: '#faf4e8', roughness: 0.6, side: THREE.DoubleSide })),
+    print: (c) => {
+      c.fillStyle = '#eef4ee';
+      for (const [x, y, r] of [[40, 48, 9], [150, 30, 5], [210, 110, 10], [96, 130, 6], [30, 200, 5], [160, 214, 9]]) {
+        c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+      }
+    },
+  },
+  kraft: { ground: '#b98a58', ribbon: gingham },
+};
+
+export type GiftBox = { object: THREE.Group; lid: THREE.Group };
+
+/** Stands on y = 0. The lid is its own group, pivoting where it meets the box. */
+export function buildGiftBox(id: string, w: number, h: number, repeat = 1): GiftBox {
+  const kind = PAPERS[id] ? id : 'drops';
+  const { ground, ribbon: ribbonOf, print } = PAPERS[kind];
+  const paper = once(`paper${kind}${repeat}`, () => {
+    const m = new THREE.MeshStandardMaterial({ color: print ? '#ffffff' : ground, roughness: 0.62 });
+    if (print) {
+      m.map = canvasTexture(256, 256, (c) => { c.fillStyle = ground; c.fillRect(0, 0, 256, 256); print(c); });
+      m.map.repeat.set(repeat, repeat);
+    }
+    return m;
+  });
+  const none = once('none', () => new THREE.MeshBasicMaterial({ visible: false }));
+  const inside = once('boxinside', () => new THREE.MeshStandardMaterial({ color: '#e9dcc4', roughness: 1, side: THREE.BackSide }));
+  const band = ribbonOf();
+  const bw = w * 0.15;
+  const bodyH = h * 0.8;
+  const sides = (m: THREE.Material) => [m, m, none, m, m, m] as unknown as THREE.Material;
+
+  const object = group(
+    mesh(new THREE.BoxGeometry(w, bodyH, w), sides(paper), [0, bodyH / 2, 0]),
+    mesh(new THREE.BoxGeometry(w * 0.96, bodyH * 0.98, w * 0.96), sides(inside), [0, bodyH / 2 + 0.004, 0]),
+  );
+  for (const s of [-1, 1]) {
+    object.add(
+      mesh(new THREE.BoxGeometry(bw, bodyH, w * 0.012), band, [0, bodyH / 2, (s * w) / 2]),
+      mesh(new THREE.BoxGeometry(w * 0.012, bodyH, bw), band, [(s * w) / 2, bodyH / 2, 0]),
+    );
+  }
+  const edge = matte(ground, 0.62); // the pattern would stretch on the lid's thin sides
+  const lw = w * 1.08;
+  const lh = h * 0.22;
+  const knot = bow(band, w * 0.4, 0);
+  knot.position.set(0, lh + w * 0.1, 0);
+  knot.rotation.x = -0.35;
+  const lid = group(
+    mesh(new THREE.BoxGeometry(lw, lh, lw), [edge, edge, paper, edge, edge, edge] as unknown as THREE.Material, [0, lh / 2, 0]),
+    mesh(new THREE.BoxGeometry(bw, lh * 1.03, lw * 1.012), band, [0, lh / 2, 0]),
+    mesh(new THREE.BoxGeometry(lw * 1.012, lh * 1.03, bw), band, [0, lh / 2, 0]),
+    knot,
+  );
+  lid.position.y = bodyH - lh * 0.12;
+  object.add(lid);
+  return { object, lid };
+}

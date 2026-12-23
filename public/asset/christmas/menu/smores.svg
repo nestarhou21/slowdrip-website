@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="Two s'mores">
+  <rect width="400" height="400" fill="#54102a"/>
+  <ellipse cx="200" cy="332" rx="140" ry="14" fill="#3d0a1e"/>
+  <g transform="rotate(-4 200 230)">
+    <rect x="92" y="282" width="216" height="38" rx="9" fill="#c98a4b"/>
+    <path d="M92 306h216v5a9 9 0 0 1-9 9H101a9 9 0 0 1-9-9z" fill="#a96d35"/>
+    <path d="M84 254h232v22q-8 12-18 2t-20 4q-10 16-22 0-14-8-28 0-12 12-24-2-14-6-28 4-12 10-24-2-14-8-26 2-14 10-22-2-12 8-20-6z" fill="#4a2417"/>
+    <path d="M98 186q-14 34 2 66 8 14 22 4 14 14 32 2 16 12 34 0 18 12 34 0 18 10 34-2 16 10 30-4 20-34 4-66-8-14-24-10H122q-16-4-24 10z" fill="#fff7ec"/>
+    <path d="M112 190q20-10 44 0t48-2 46 4 38-2q4 14-14 12-22 8-46 0-24 8-50 0-26 8-48 0-16 0-18-12z" fill="#e0a45a" opacity=".75"/>
+    <rect x="88" y="138" width="224" height="44" rx="10" fill="#dba05e"/>
+    <path d="M88 166h224v6a10 10 0 0 1-10 10H98a10 10 0 0 1-10-10z" fill="#b97a3e"/>
+    <g fill="#a96d35"><circle cx="124" cy="153" r="3.5"/><circle cx="162" cy="153" r="3.5"/><circle cx="238" cy="153" r="3.5"/><circle cx="276" cy="153" r="3.5"/></g>
+    <path d="M200 140v40" stroke="#b97a3e" stroke-width="3" stroke-dasharray="5 5"/>
+  </g>
+  <g fill="none" stroke="#f6dbe2" stroke-width="6" stroke-linecap="round" opacity=".7"><path d="M160 108q-12-14 0-28t0-28"/><path d="M200 100q-12-14 0-28t0-28"/><path d="M240 108q-12-14 0-28t0-28"/></g>
+</svg>

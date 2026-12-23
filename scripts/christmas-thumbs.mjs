@@ -25,6 +25,7 @@ const jobs = [
   ['pot', 'burlap|velvet', 'ribbon-velvet'],
   ['pot', 'burlap|sheer', 'ribbon-sheer'],
   ['pot', 'burlap|twine', 'ribbon-twine'],
+  ...['drops', 'burgundy', 'pine', 'kraft'].map((id) => ['box', id, `box-${id}`]),
 ];
 
 const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });

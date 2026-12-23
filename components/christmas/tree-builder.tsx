@@ -9,9 +9,15 @@ import {
   applyLook, countKind, decodeTree, dropSoldOut, encodeTree, freeSpot, newUid, trayOf, trayRows,
   type ItemKind, type Look, type TreeState,
 } from '@/lib/christmas-data';
+import {
+  GIFT_LIMITS, isTreeId, isTreeKey, keyFor, loadGifts, markSeen, readSeen, treeIdOf, type Gift,
+} from '@/lib/christmas-gifts';
+import { AddGift, GiftNote } from './gifts';
 import type { TreeScene } from './tree-scene';
 
-type Mode = 'intro' | 'edit' | 'gift';
+/** gift: someone opened the tree sent to them. add: a friend came to leave a gift. */
+type Mode = 'intro' | 'edit' | 'gift' | 'add';
+type Access = { tree: string; key?: string };
 const TABS = [
   { id: 'look', label: 'Look', next: 'look' },
   { id: 'big', label: 'Big', next: 'big balls' },
@@ -60,6 +66,18 @@ export function TreeBuilder() {
   const [shareUrl, setShareUrl] = useState('');
   const [saving, setSaving] = useState(false);
 
+  // Gifts under the tree
+  const [access, setAccess] = useState<Access | null>(null);
+  const [wrapped, setWrapped] = useState(false);
+  const [mine, setMine] = useState(false); // the maker looking under their own tree
+  const [gifts, setGifts] = useState<Gift[]>([]);
+  const [giftState, setGiftState] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle');
+  const [seen, setSeen] = useState<Set<string>>(new Set());
+  const [noteId, setNoteId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState(false);
+  const [inviteId, setInviteId] = useState('');
+
   const section = useRef<HTMLElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const tabBar = useRef<HTMLDivElement>(null);
@@ -69,6 +87,10 @@ export function TreeBuilder() {
   const treeRef = useRef(tree);
   const modeRef = useRef(mode);
   modeRef.current = mode;
+  const seenKey = useRef('');
+  const busy = useRef(false); // a box is on its way open
+  const openWhenReady = useRef(false);
+  const actions = useRef({ unwrap: () => {}, unwrapped: () => {}, tapGift: (_id: string) => {}, giftOut: (_id: string) => {}, sync: () => {} });
 
   const update = useCallback((next: TreeState) => {
     treeRef.current = next;
@@ -110,7 +132,29 @@ export function TreeBuilder() {
       }
       if (code) {
         const gift = decodeTree(code);
-        if (gift) { update(gift); setMode('gift'); }
+        const key = hash.get('k');
+        const friend = hash.get('g');
+        if (gift) {
+          update(gift);
+          setNote(null);
+          setNoteId(null);
+          setAdded(false);
+          setMine(false);
+          busy.current = false;
+          const opened = readSeen();
+          setSeen(new Set(opened));
+          if (isTreeId(friend)) {
+            setAccess({ tree: friend });
+            setWrapped(false);
+            setMode('add');
+          } else {
+            seenKey.current = isTreeKey(key) ? key : code.slice(0, 80);
+            setAccess(null);
+            if (isTreeKey(key)) treeIdOf(key).then((tree) => setAccess({ tree, key })).catch(() => { /* old browser: just the tree */ });
+            setWrapped(!opened.includes(seenKey.current));
+            setMode('gift');
+          }
+        }
         else setNote({ text: 'That tree link is incomplete. Ask for it again, or make a tree here.' });
       } else if (look) {
         chooseLook(look);
@@ -143,13 +187,19 @@ export function TreeBuilder() {
         },
         onOpenCard: () => {
           if (modeRef.current === 'gift') setCardOpen(true);
-          else { setMode('edit'); setTab('card'); }
+          else if (modeRef.current !== 'add') { setMode('edit'); setTab('card'); }
         },
+        onTapWrapped: () => actions.current.unwrap(),
+        onUnwrapped: () => actions.current.unwrapped(),
+        onTapGift: (id) => actions.current.tapGift(id),
+        onGiftOut: (id) => actions.current.giftOut(id),
       }, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       scene.current = s;
       s.setTree(treeRef.current);
       s.setEditing(modeRef.current === 'edit');
+      actions.current.sync();
       setStatus('ready');
+      if (openWhenReady.current) { openWhenReady.current = false; s.unwrap(); }
       if (process.env.NODE_ENV === 'development') (window as unknown as { __tree: TreeScene }).__tree = s;
     }).catch((err) => {
       console.error('Christmas tree scene could not start:', err);
@@ -177,6 +227,89 @@ export function TreeBuilder() {
     const active = bar?.querySelector<HTMLElement>('[aria-current]');
     if (bar && active) bar.scrollTo({ left: active.offsetLeft - bar.clientWidth / 2 + active.clientWidth / 2 });
   }, [tab, mode]);
+
+  // ─── Gifts ───────────────────────────────────────────────────────────────
+
+  const fetchGifts = useCallback(async (at: Access) => {
+    setGiftState('loading');
+    try {
+      const list = await loadGifts(at.tree, at.key);
+      setGifts(list);
+      setGiftState('ready');
+    } catch {
+      setGiftState('failed');
+    }
+  }, []);
+  useEffect(() => {
+    setGifts([]);
+    setGiftState('idle');
+    if (access) void fetchGifts(access);
+  }, [access, fetchGifts]);
+
+  const showGifts = mode === 'gift' || mode === 'add';
+  const pale = !BACKDROPS.find((b) => b.id === tree.backdrop)!.dark;
+  actions.current = {
+    unwrap: () => {
+      if (!wrapped) return;
+      if (scene.current) scene.current.unwrap();
+      else if (status === 'loading') openWhenReady.current = true;
+      else actions.current.unwrapped();
+    },
+    unwrapped: () => { setWrapped(false); markSeen(seenKey.current); },
+    tapGift: (id) => {
+      if (mode === 'add') { setNote({ text: `Only ${tree.to || 'the person this tree is for'} can open these.` }); return; }
+      if (busy.current) return;
+      busy.current = true;
+      setNoteId(null);
+      section.current?.scrollIntoView({ block: 'start' });
+      if (scene.current) scene.current.openGift(id);
+      else actions.current.giftOut(id);
+    },
+    giftOut: (id) => {
+      busy.current = false;
+      setNoteId(id);
+      markSeen(id);
+      setSeen((v) => new Set(v).add(id));
+    },
+    sync: () => {
+      scene.current?.setWrapped(mode === 'gift' && wrapped, pale);
+      scene.current?.setGifts(showGifts ? gifts : [], seen);
+    },
+  };
+  useEffect(() => { actions.current.sync(); }, [mode, wrapped, pale, gifts, seen]);
+
+  const unopened = gifts.filter((g) => !seen.has(g.id));
+  const noteGift = gifts.find((g) => g.id === noteId);
+  const nextGift = noteGift
+    ? unopened[0] ?? (gifts.length > 1 ? gifts[(gifts.indexOf(noteGift) + 1) % gifts.length] : undefined)
+    : unopened[0] ?? gifts[0];
+  const closeNote = () => { setNoteId(null); scene.current?.closeGift(); };
+
+  /** The maker's own tree: the gifts friends left, without the wrapping. */
+  const lookUnderTree = async () => {
+    const key = keyFor(treeRef.current.to);
+    try {
+      const id = await treeIdOf(key);
+      setSeen(new Set(readSeen()));
+      setShareUrl('');
+      setMine(true);
+      setWrapped(false);
+      setNote(null);
+      setAccess({ tree: id, key });
+      setMode('gift');
+      requestAnimationFrame(() => section.current?.scrollIntoView({ block: 'start' }));
+    } catch {
+      setNote({ text: 'This browser cannot open gifts. Try another one.' });
+    }
+  };
+
+  // Worked out ahead of the tap: phones only allow sharing straight after one
+  useEffect(() => {
+    if (tab !== 'done' || mode !== 'edit') return;
+    let gone = false;
+    treeIdOf(keyFor(tree.to)).then((id) => { if (!gone) setInviteId(id); }).catch(() => { /* no invite button */ });
+    return () => { gone = true; };
+  }, [tab, mode, tree.to]);
 
   const goTo = (id: TabId) => {
     setTab(id);
@@ -228,13 +361,12 @@ export function TreeBuilder() {
     return true;
   };
 
-  const share = async () => {
-    const url = `${window.location.origin}/christmas#t=${encodeTree(treeRef.current)}`;
+  const share = async (path: string, title: string, text: string) => {
+    const url = `${window.location.origin}/christmas#${path}`;
     setShareUrl(url);
-    const { to } = treeRef.current;
     if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
       try {
-        await navigator.share({ title: 'A Christmas tree from Slow Drip', text: to ? `${to}, I made you a tree.` : 'I made you a tree.', url });
+        await navigator.share({ title, text, url });
         return;
       } catch (err) {
         if ((err as Error).name === 'AbortError') return;
@@ -246,6 +378,15 @@ export function TreeBuilder() {
     } catch {
       setNote({ text: 'Copy the link from the box to send it.' });
     }
+  };
+  const sendTree = () => {
+    const t = treeRef.current;
+    return share(`k=${keyFor(t.to)}&t=${encodeTree(t)}`, 'A gift from Slow Drip', t.to ? `${t.to}, I made you something. Open it.` : 'I made you something. Open it.');
+  };
+  // Friends get the tree without the wish: that is for one person
+  const inviteFriends = (id: string) => {
+    const t = treeRef.current;
+    return share(`g=${id}&t=${encodeTree({ ...t, wish: '' })}`, 'Put a gift under this tree', `Write a note for ${t.to || 'this tree'} and put it under the tree as a gift.`);
   };
 
   const savePhoto = async () => {
@@ -277,7 +418,12 @@ export function TreeBuilder() {
     let draft: TreeState | null = null;
     try { draft = decodeTree(localStorage.getItem(DRAFT_KEY) ?? ''); } catch { /* storage blocked */ }
     update(draft ? dropSoldOut(draft) : applyLook(BARE_TREE, LOOKS[0]));
-    startEditing('look');
+    setAccess(null);
+    setWrapped(false);
+    setNoteId(null);
+    scene.current?.closeGift();
+    startEditing(mine ? 'done' : 'look');
+    setMine(false);
   };
 
   const backdrop = BACKDROPS.find((b) => b.id === tree.backdrop)!;
@@ -287,59 +433,125 @@ export function TreeBuilder() {
   const tabIndex = TABS.findIndex((t) => t.id === tab);
   const picked = selected ? tree.items.find((p) => p.uid === selected) : undefined;
   const editing = mode === 'edit';
+  const outline = 'rounded-full border border-current/40 px-7 py-4 text-base font-semibold transition-colors hover:border-current focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current';
+  const textLink = 'rounded text-sm font-semibold underline underline-offset-4 opacity-90 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current';
+  const full = gifts.length >= GIFT_LIMITS.perTree;
+  const count = (n: number) => `${n} ${n === 1 ? 'gift' : 'gifts'}`;
+
+  const words = {
+    intro: {
+      title: 'Make a tree for someone',
+      text: 'Decorate a little Christmas tree with the pieces on our table, write a wish, and send it wrapped as a gift. Then come to Slow Drip in Chroy Chongva and make it for real.',
+    },
+    edit: { title: '', text: '' },
+    gift: wrapped
+      ? { title: `A gift for ${tree.to || 'you'}`, text: `${tree.from || 'Someone'} wrapped this for you. Something inside is moving.` }
+      : mine
+        ? {
+          title: `Gifts for ${tree.to || 'this tree'}`,
+          text: giftState === 'ready' && !gifts.length
+            ? 'Nothing here yet. Send friends the invite link, and their gifts will appear under the tree.'
+            : 'Friends left these under the tree you made. Tap a box to open it.',
+        }
+        : {
+          title: `A tree for ${tree.to || 'you'}`,
+          text: `${tree.from || 'Someone'} decorated this for you and tied a postcard to it.${
+            gifts.length ? ` ${gifts.length === 1 ? 'There is a gift' : `There are ${count(gifts.length)}`} from friends under it. Tap a box to open it.` : ''}`,
+        },
+    add: added
+      ? { title: 'Your gift is under the tree', text: `${tree.to || 'The person this tree is for'} can open it the next time they visit their tree.` }
+      : {
+        title: tree.to ? `Put a gift under the tree for ${tree.to}` : 'Put a gift under this tree',
+        text: full
+          ? `This tree already has ${count(gifts.length)} under it, and there is no room for more.`
+          : `${tree.from || 'Someone'} decorated this tree. Write a note and pick a box. It waits under the tree until ${tree.to || 'the right person'} opens it.`,
+      },
+  }[mode];
 
   return (
     <section
       ref={section}
       aria-label="Decorate a Christmas tree"
-      className={`relative flex w-full flex-col overflow-hidden scroll-mt-28 md:scroll-mt-36 lg:h-[calc(100svh-9rem)] lg:min-h-[620px] lg:flex-row ${
-        editing ? '' : 'min-h-[calc(100svh-7rem)] md:min-h-[calc(100svh-9rem)]'}`}
+      className={`relative flex w-full flex-col overflow-hidden scroll-mt-20 md:scroll-mt-36 lg:h-[calc(100svh-9rem)] lg:min-h-[620px] lg:flex-row ${
+        editing ? '' : 'min-h-[calc(100svh-5rem)] md:min-h-[calc(100svh-9rem)]'}`}
       style={{ background: `radial-gradient(90% 80% at 62% 38%, ${backdrop.from}, ${backdrop.to})` }}
     >
       {/* ── Words ── */}
       {!editing && (
-        <div className={`relative z-10 flex flex-col items-center px-6 pt-10 text-center lg:w-[44%] lg:shrink-0 lg:items-start lg:justify-center lg:py-10 lg:pl-16 lg:pr-0 lg:text-left xl:pl-24 ${ink}`}>
-          <h1 className={`${bricolage.className} max-w-[11ch] text-balance break-words text-5xl font-bold leading-[0.98] tracking-tight sm:text-6xl xl:text-7xl`}>
-            {mode === 'gift' ? `A tree for ${tree.to || 'you'}` : 'Make a tree for someone'}
+        <div className={`relative z-10 flex flex-col items-center px-6 text-center lg:w-[44%] lg:shrink-0 lg:items-start lg:justify-center lg:py-10 lg:pl-16 lg:pr-0 lg:text-left xl:pl-24 ${showGifts ? 'pb-9 pt-4' : 'pt-10'} ${noteId ? 'lg:opacity-0' : ''} ${ink}`}>
+          <h1 className={`${bricolage.className} text-balance break-words font-bold leading-[0.98] tracking-tight ${
+            showGifts ? 'max-w-[15ch] text-4xl sm:text-5xl xl:text-6xl' : 'max-w-[11ch] text-5xl sm:text-6xl xl:text-7xl'}`}>
+            {words.title}
           </h1>
-          <p className="mt-5 max-w-[40ch] text-base leading-relaxed opacity-85 lg:text-lg">
-            {mode === 'gift'
-              ? `${tree.from || 'Someone'} decorated this for you and tied a postcard to it.`
-              : 'Decorate a little Christmas tree with the pieces on our table, write a wish, and send it. Then come to Slow Drip in Chroy Chongva and make it for real.'}
-          </p>
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
-            {mode === 'gift' ? (
-              <>
-                <button type="button" className={heroButton} onClick={() => { scene.current?.faceCard(); setCardOpen(true); }}>
-                  Read the postcard
-                </button>
-                <button
-                  type="button"
-                  onClick={leaveGift}
-                  className="rounded-full border border-current/40 px-7 py-4 text-base font-semibold transition-colors hover:border-current focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current"
-                >
-                  Make one back
-                </button>
-              </>
-            ) : (
+          <p className={`max-w-[40ch] text-base leading-relaxed opacity-85 lg:text-lg ${showGifts ? 'mt-3 lg:mt-5' : 'mt-5'}`}>{words.text}</p>
+          <div className={`flex flex-wrap items-center justify-center gap-3 lg:justify-start ${showGifts ? 'mt-5 lg:mt-7' : 'mt-7'}`}>
+            {mode === 'intro' && (
               <button type="button" className={heroButton} onClick={() => startEditing(hasDraft ? 'big' : 'look')}>
                 {hasDraft ? 'Keep decorating' : 'Decorate a tree'}
               </button>
             )}
+            {mode === 'gift' && wrapped && (
+              <button type="button" className={heroButton} onClick={() => actions.current.unwrap()}>Open your gift</button>
+            )}
+            {mode === 'gift' && !wrapped && (
+              <>
+                {nextGift && (
+                  <button type="button" className={heroButton} onClick={() => actions.current.tapGift(nextGift.id)}>
+                    {unopened.length ? `Open a gift (${unopened.length} left)` : 'See the gifts again'}
+                  </button>
+                )}
+                {!mine && (
+                  <button type="button" className={nextGift ? outline : heroButton} onClick={() => { scene.current?.faceCard(); setCardOpen(true); }}>
+                    Read the postcard
+                  </button>
+                )}
+                {mine && <button type="button" className={nextGift ? outline : heroButton} onClick={leaveGift}>Back to my tree</button>}
+              </>
+            )}
+            {mode === 'add' && !added && !full && (
+              <button type="button" className={heroButton} onClick={() => setAdding(true)}>Wrap a gift</button>
+            )}
+            {mode === 'add' && (added || full) && (
+              <button type="button" className={heroButton} onClick={leaveGift}>Make a tree for someone</button>
+            )}
+            {mode === 'add' && added && !full && (
+              <button type="button" className={outline} onClick={() => { setAdded(false); setAdding(true); }}>Wrap another gift</button>
+            )}
           </div>
-          {!editing && note && <p role="status" className="mt-5 max-w-[40ch] text-sm font-medium">{note.text}</p>}
+          {mode === 'gift' && !wrapped && !mine && (
+            <div className="mt-5 flex flex-wrap justify-center gap-x-6 gap-y-3 lg:justify-start">
+              {access && <button type="button" className={textLink} onClick={() => inviteFriends(access.tree)}>Invite friends to add a gift</button>}
+              <button type="button" className={textLink} onClick={leaveGift}>Make a tree back</button>
+            </div>
+          )}
+          {showGifts && !wrapped && giftState === 'failed' && (
+            <p role="alert" className="mt-5 max-w-[40ch] text-sm font-medium">
+              Gifts from friends did not load.{' '}
+              <button type="button" className={textLink} onClick={() => access && fetchGifts(access)}>Try again</button>
+            </p>
+          )}
+          {mode === 'gift' && !wrapped && giftState === 'loading' && (
+            <p role="status" className="mt-5 text-sm font-medium opacity-85">Looking under the tree for gifts from friends. This can take a minute.</p>
+          )}
+          {note && <p role="status" className="mt-5 max-w-[40ch] text-sm font-medium">{note.text}</p>}
+          {showGifts && shareUrl.includes('#g=') && (
+            <input readOnly aria-label="Link for friends" value={shareUrl} onFocus={(e) => e.currentTarget.select()} className="mt-3 w-full max-w-sm rounded-lg bg-white px-3 py-2.5 text-base text-[#2b2024]" />
+          )}
         </div>
       )}
 
       {/* ── Tree ── */}
-      <div className={`relative min-w-0 lg:order-none lg:h-auto lg:flex-1 ${editing ? 'order-first h-[42svh] min-h-[270px]' : 'min-h-[400px] flex-1'}`}>
-        <div ref={host} className={`absolute inset-0 transition-opacity duration-700 ${status === 'ready' ? 'opacity-100' : 'opacity-0'}`} />
+      <div className={`relative min-w-0 lg:order-none lg:h-auto lg:flex-1 ${
+        editing ? 'order-first h-[42svh] min-h-[270px]' : showGifts ? 'order-first h-[50svh] min-h-[340px]' : 'min-h-[400px] flex-1'}`}>
+        <div ref={host} className={`absolute inset-0 transition-opacity duration-700 ${showGifts ? '[mask-image:linear-gradient(to_top,transparent,black_4%)] lg:[mask-image:linear-gradient(to_right,transparent,black_18%)]' : ''} ${status === 'ready' ? 'opacity-100' : 'opacity-0'}`} />
         <p className="sr-only">
-          {`A small potted cypress with ${tree.items.length ? tree.items.map((p) => ITEM_BY_ID.get(p.id)!.name).join(', ') : 'nothing on it yet'}.`}
+          {wrapped ? 'A big wrapped gift box.' : `A small potted cypress with ${tree.items.length ? tree.items.map((p) => ITEM_BY_ID.get(p.id)!.name).join(', ') : 'nothing on it yet'}.${showGifts && gifts.length ? ` ${count(gifts.length)} under it.` : ''}`}
         </p>
         {status !== 'ready' && (
           <div className="absolute inset-0 flex items-center justify-center p-6">
-            <Image src={LOOKS[0].image} alt="" width={760} height={1120} priority className={`h-full w-auto object-contain ${status === 'loading' ? 'opacity-60' : ''}`} />
+            {wrapped
+              ? <Image src={thumb(pale ? 'box-burgundy' : 'box-drops')} alt="" width={256} height={256} priority className="h-56 w-56 object-contain" />
+              : <Image src={LOOKS[0].image} alt="" width={760} height={1120} priority className={`h-full w-auto object-contain ${status === 'loading' ? 'opacity-60' : ''}`} />}
           </div>
         )}
 
@@ -371,7 +583,7 @@ export function TreeBuilder() {
 
       {/* ── Picking panel ── */}
       {editing && (
-        <div className="flex h-[calc(58svh-7rem)] min-h-[340px] flex-col bg-white text-[#2b2024] md:h-[calc(58svh-9rem)] lg:order-first lg:h-auto lg:w-[430px] lg:shrink-0">
+        <div className="flex h-[calc(58svh-5rem)] min-h-[340px] flex-col bg-white text-[#2b2024] md:h-[calc(58svh-9rem)] lg:order-first lg:h-auto lg:w-[430px] lg:shrink-0">
           <div ref={tabBar} className="no-scrollbar relative flex shrink-0 gap-1 overflow-x-auto border-b border-[#54102a]/12 px-3 pt-2 lg:grid lg:grid-cols-4 lg:px-5 lg:pt-3">
             {TABS.map((t) => {
               const n = isKind(t.id) ? countKind(tree.items, t.id) : null;
@@ -472,24 +684,34 @@ export function TreeBuilder() {
 
             {tab === 'done' && (
               <>
-                <PanelHeading ref={heading} title="Give it away" sub={tree.wish ? 'Your wish travels inside the link. We never see it.' : 'You have not written a wish yet. The postcard will be blank.'} />
+                <PanelHeading ref={heading} title="Give it away" sub={`Your tree arrives wrapped as a gift, and ${tree.to || 'they'} can tap to open it. ${
+                  tree.wish ? 'Your wish travels inside the link. We never see it.' : 'You have not written a wish yet, so the postcard will be blank.'}`} />
                 <div className="mt-5 flex flex-col gap-2.5">
-                  <button type="button" onClick={share} className={PRIMARY}>Send the tree</button>
+                  <button type="button" onClick={sendTree} className={PRIMARY}>Send the tree</button>
                   <button type="button" onClick={savePhoto} disabled={saving || status !== 'ready'} className={`${SECONDARY} disabled:opacity-50`}>
                     {saving ? 'Saving the photo' : 'Save a photo'}
                   </button>
-                  {shareUrl && (
-                    <label className="mt-1 block text-sm font-semibold text-[#54102a]">
-                      Your link
-                      <input
-                        readOnly
-                        value={shareUrl}
-                        onFocus={(e) => e.currentTarget.select()}
-                        className={`mt-1.5 w-full rounded-lg border border-[#54102a]/25 px-3 py-2.5 text-base font-normal text-[#2b2024] ${FOCUS}`}
-                      />
-                    </label>
-                  )}
+                  {shareUrl.includes('#k=') && <ShareBox label="Your link" url={shareUrl} />}
                 </div>
+                {inviteId && (
+                  <div className="mt-6 rounded-2xl bg-[#1d3d2d] p-5 text-white">
+                    <h3 className={`${bricolage.className} text-xl font-bold`}>Fill it with gifts</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-[#d5e6da]">
+                      Invite friends to write a note for {tree.to || 'this tree'}. Each note becomes a gift box under the tree.
+                      Friends can only add gifts. You and whoever you send the tree to can open them.
+                    </p>
+                    <div className="mt-4 flex flex-wrap gap-2.5">
+                      <button type="button" onClick={() => inviteFriends(inviteId)} className="rounded-full bg-white px-5 py-3 text-sm font-semibold text-[#1d3d2d] transition-colors hover:bg-[#d5e6da] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                        Invite friends
+                      </button>
+                      <button type="button" onClick={lookUnderTree} className="rounded-full border border-white/45 px-5 py-3 text-sm font-semibold transition-colors hover:border-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                        Look under the tree
+                      </button>
+                    </div>
+                    {shareUrl.includes('#g=') && <ShareBox label="Link for friends" url={shareUrl} light />}
+                    <p className="mt-3 text-sm leading-relaxed text-[#d5e6da]">Gifts belong to the name on the postcard. A new name starts an empty tree.</p>
+                  </div>
+                )}
                 <TrayList tree={tree} />
               </>
             )}
@@ -551,6 +773,32 @@ export function TreeBuilder() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {noteGift && access?.key && (
+        <GiftNote
+          gift={noteGift}
+          tree={access.tree}
+          treeKey={access.key}
+          next={nextGift && nextGift.id !== noteGift.id ? { left: unopened.length, open: () => actions.current.tapGift(nextGift.id) } : null}
+          onClose={closeNote}
+          onRemoved={() => { closeNote(); setGifts((l) => l.filter((g) => g.id !== noteGift.id)); }}
+        />
+      )}
+      {mode === 'add' && access && (
+        <AddGift
+          open={adding}
+          onOpenChange={setAdding}
+          tree={access.tree}
+          to={tree.to}
+          onAdded={(g) => {
+            setAdding(false);
+            setAdded(true);
+            setNote(null);
+            setGifts((l) => [...l.filter((x) => x.id !== g.id), g]);
+            section.current?.scrollIntoView({ block: 'start' });
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -682,6 +930,20 @@ function Field({ label, value, max, long, onChange }: {
       {long
         ? <textarea rows={4} maxLength={max} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} resize-none`} />
         : <input type="text" maxLength={max} value={value} autoComplete="off" onChange={(e) => onChange(e.target.value)} className={cls} />}
+    </label>
+  );
+}
+
+function ShareBox({ label, url, light }: { label: string; url: string; light?: boolean }) {
+  return (
+    <label className={`mt-3 block text-sm font-semibold ${light ? 'text-white' : 'text-[#54102a]'}`}>
+      {label}
+      <input
+        readOnly
+        value={url}
+        onFocus={(e) => e.currentTarget.select()}
+        className={`mt-1.5 w-full rounded-lg border border-[#54102a]/25 bg-white px-3 py-2.5 text-base font-normal text-[#2b2024] ${FOCUS}`}
+      />
     </label>
   );
 }

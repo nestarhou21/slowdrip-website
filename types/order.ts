@@ -9,7 +9,7 @@ export type OrderStatus =
 export interface OrderItem {
   menuItemId: number;
   name: string;
-  size: 'M' | 'L';
+  size?: 'M' | 'L';
   price: number;
   quantity: number;
 }
@@ -22,6 +22,7 @@ export interface Order {
   createdAt: Date;
   customerName?: string;
   phone?: string;
+  table?: string;
   pickupType?: 'dine-in' | 'takeaway' | 'delivery';
   address?: string;
   telegram?: string;

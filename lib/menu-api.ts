@@ -1,5 +1,8 @@
 import type { MenuItem } from '@/types/menu';
-import { menuItems as fallbackMenu } from './menu-data';
+import { menuItems as staticMenu } from './menu-data';
+import { christmasMenu, isChristmas } from './christmas-menu';
+
+const fallbackMenu = [...christmasMenu, ...staticMenu];
 
 const POS_API_URL = process.env.POS_API_URL ?? 'http://localhost:8000/api';
 
@@ -35,19 +38,26 @@ export async function getMenuItems(): Promise<MenuItem[]> {
     const products: PublicMenuProduct[] = json.data ?? [];
     if (products.length === 0) throw new Error('POS returned an empty menu');
 
-    return products.map((p) => {
+    const items = products.map((p): MenuItem => {
       const sizeM = p.variants.find((v) => v.size.toUpperCase().startsWith('M'));
       const sizeL = p.variants.find((v) => v.size.toUpperCase().startsWith('L'));
       return {
         id: Number(p.id),
         name: p.name,
-        priceM: fmt(sizeM?.price ?? p.base_price),
+        priceM: sizeL && !sizeM ? '' : fmt(sizeM?.price ?? p.base_price),
         priceL: sizeL ? fmt(sizeL.price) : undefined,
         image: p.image_url ?? fallbackImages.get(p.name.toLowerCase()) ?? '',
         description: p.description ?? '',
         category: p.category,
+        noSize: p.variants.length === 0,
+        notDrink: p.type !== 'drink',
       };
     });
+
+    // Christmas comes first. The shop's own list wins as soon as there is one,
+    // so prices and sold-out items are then controlled from the POS.
+    const christmas = items.filter((i) => isChristmas(i.category));
+    return [...(christmas.length ? christmas : christmasMenu), ...items.filter((i) => !isChristmas(i.category))];
   } catch (err) {
     console.error('Could not load menu from POS, using static fallback:', err);
     return fallbackMenu;

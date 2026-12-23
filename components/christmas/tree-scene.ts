@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { BACKDROPS, ITEM_BY_ID, type Placed, type TreeState } from '@/lib/christmas-data';
-import { POT, buildOrnament, buildPostcard, buildPot, disposeShared, rng } from './ornaments';
+import type { Gift } from '@/lib/christmas-gifts';
+import { GiftStage } from './gift-stage';
+import { POT, buildGiftBox, buildOrnament, buildPostcard, buildPot, disposeShared, rng } from './ornaments';
 
 const FOLIAGE_Y = POT.height - 0.06;
 const FOLIAGE_H = 3.35;
@@ -30,6 +32,12 @@ export type SceneEvents = {
   onSelect: (uid: string | null) => void;
   onMove: (uid: string, u: number, a: number) => void;
   onOpenCard: () => void;
+  /** The big box was tapped, and then: it has burst open. */
+  onTapWrapped: () => void;
+  onUnwrapped: () => void;
+  /** A friend's box was tapped, and then: its surprise is out. */
+  onTapGift: (id: string) => void;
+  onGiftOut: (id: string) => void;
 };
 
 const CARD = 'card';
@@ -53,6 +61,7 @@ export class TreeScene {
   private garland!: THREE.InstancedMesh;
   private snow: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
   private ring: THREE.Mesh;
+  private gifts: GiftStage;
   private nodes = new Map<string, Node>();
   private selected: string | null = null;
   private editing = false;
@@ -127,6 +136,13 @@ export class TreeScene {
     this.ring.renderOrder = 10;
     this.ring.visible = false;
     this.scene.add(this.ring);
+
+    this.gifts = new GiftStage(this.softDot(), this.reducedMotion, {
+      onUnwrapped: () => this.events.onUnwrapped(),
+      onGiftOut: (id) => this.events.onGiftOut(id),
+      free: (o) => this.free(o),
+    });
+    this.scene.add(this.gifts.root);
 
     this.bindPointer(el);
     const ro = new ResizeObserver(() => this.resize());
@@ -404,6 +420,15 @@ export class TreeScene {
     });
   }
 
+  // ─── Gifts ───────────────────────────────────────────────────────────────
+
+  /** Hides the tree inside one big box. Turning it off again skips the show; `unwrap` plays it. */
+  setWrapped(on: boolean, pale: boolean) { this.gifts.setWrapped(on, pale); }
+  unwrap() { this.gifts.unwrap(); this.faceFront(); }
+  setGifts(list: Gift[], opened: Set<string>) { this.gifts.setGifts(list, opened); }
+  openGift(id: string) { this.gifts.open(id); }
+  closeGift() { this.gifts.close(); }
+
   setEditing(on: boolean) {
     this.editing = on;
     this.renderer.domElement.style.touchAction = on ? 'none' : 'pan-y';
@@ -453,6 +478,7 @@ export class TreeScene {
       );
     };
     const pick = () => {
+      if (this.gifts.wrapped) return null;
       let best: string | null = null;
       let bestDist = Infinity;
       const c = new THREE.Vector3();
@@ -468,14 +494,16 @@ export class TreeScene {
       return best;
     };
 
+    let gift: string | null = null;
     const down = (e: PointerEvent) => {
       if (pointer !== -1) return;
       aim(e);
+      gift = this.gifts.pick(this.ray);
       pointer = e.pointerId;
       sx = px = e.clientX;
       sy = py = e.clientY;
       moved = false;
-      hit = pick();
+      hit = gift ? null : pick();
       mode = hit && hit !== CARD && this.editing ? 'piece' : 'turn';
       el.setPointerCapture(e.pointerId);
       el.style.cursor = 'grabbing';
@@ -486,7 +514,7 @@ export class TreeScene {
         if (e.pointerType === 'mouse') {
           aim(e);
           const over = pick();
-          el.style.cursor = over && (this.editing || over === CARD) ? 'pointer' : 'grab';
+          el.style.cursor = this.gifts.pick(this.ray) || (over && (this.editing || over === CARD)) ? 'pointer' : 'grab';
         }
         return;
       }
@@ -517,7 +545,8 @@ export class TreeScene {
       const n = hit ? this.nodes.get(hit) : null;
       if (mode === 'piece' && moved && hit && n) this.events.onMove(hit, n.u, n.a);
       if (!moved && e.type === 'pointerup') {
-        if (hit === CARD) this.events.onOpenCard();
+        if (gift) { if (this.gifts.wrapped) this.events.onTapWrapped(); else this.events.onTapGift(gift); }
+        else if (hit === CARD) this.events.onOpenCard();
         else if (!hit) { this.selected = null; this.events.onSelect(null); }
       }
       mode = 'none';
@@ -532,10 +561,19 @@ export class TreeScene {
 
   private frameCamera(aspect: number, margin = 1) {
     const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const dist = Math.max(5.75 / (2 * t), 2.9 / (2 * t * aspect)) * margin;
+    let dist = Math.max(5.75 / (2 * t), (2.9 + this.gifts.spread * 0.8) / (2 * t * aspect)) * margin;
+    let pitch = this.pitch;
+    const at = new THREE.Vector3(0, 2.08, 0);
+    // Lean in on whatever is being opened
+    const { zoom, target, size } = this.gifts.focus;
+    if (zoom > 0) {
+      at.lerp(target, zoom);
+      dist = THREE.MathUtils.lerp(dist, Math.max(size / (2 * t), (size * 0.8) / (2 * t * aspect)), zoom);
+      pitch = THREE.MathUtils.lerp(pitch, 0.24, zoom);
+    }
     this.camera.aspect = aspect;
-    this.camera.position.set(0, 2.08 + Math.sin(this.pitch) * dist, Math.cos(this.pitch) * dist);
-    this.camera.lookAt(0, 2.08, 0);
+    this.camera.position.set(at.x, at.y + Math.sin(pitch) * dist, at.z + Math.cos(pitch) * dist);
+    this.camera.lookAt(at);
     this.camera.updateProjectionMatrix();
   }
 
@@ -604,6 +642,11 @@ export class TreeScene {
       }
       p.needsUpdate = true;
     }
+    this.gifts.tick(dt, this.time);
+    this.tree.visible = this.gifts.treeScale > 0;
+    this.tree.scale.setScalar(Math.max(0.001, this.gifts.treeScale));
+    const wide = 1 + this.gifts.spread * 0.27;
+    this.stage.scale.set(wide, 1, wide);
     this.draw();
   };
 
@@ -632,21 +675,21 @@ export class TreeScene {
   }
 
   /** One piece on a clear background. Used by scripts/christmas-thumbs.mjs. */
-  thumbnail(kind: 'item' | 'pot', id: string, size = 256): string {
+  thumbnail(kind: 'item' | 'pot' | 'box', id: string, size = 256): string {
     const object = kind === 'item'
       ? buildOrnament(id).object
-      : buildPot(id.split('|')[0] as TreeState['wrap'], id.split('|')[1] as TreeState['ribbon']);
+      : kind === 'box' ? buildGiftBox(id, 0.44, 0.42).object : buildPot(id.split('|')[0] as TreeState['wrap'], id.split('|')[1] as TreeState['ribbon']);
     const hidden = this.scene.children.filter((c) => c.visible && !(c as THREE.Light).isLight);
     hidden.forEach((c) => { c.visible = false; });
     this.scene.add(object);
-    object.rotation.y = ITEM_BY_ID.get(id)?.kind === 'friend' ? 0.12 : 0.2;
+    object.rotation.y = ITEM_BY_ID.get(id)?.kind === 'friend' ? 0.12 : kind === 'box' ? 0.45 : 0.2;
     const box = new THREE.Box3().setFromObject(object);
     const c = box.getCenter(new THREE.Vector3());
     const s = box.getSize(new THREE.Vector3());
     object.position.set(-c.x, 2.2 - c.y, -c.z);
     const d = (Math.max(s.x, s.y) * 0.54) / Math.tan(THREE.MathUtils.degToRad(12)) + s.z / 2;
     const cam = new THREE.PerspectiveCamera(24, 1, 0.01, 50);
-    cam.position.set(0, 2.2 + d * 0.06, d);
+    cam.position.set(0, 2.2 + d * (kind === 'box' ? 0.32 : 0.06), d);
     cam.lookAt(0, 2.2, 0);
     this.renderer.setPixelRatio(1);
     this.renderer.setSize(size, size, false);

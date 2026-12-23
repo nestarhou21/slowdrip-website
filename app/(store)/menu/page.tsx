@@ -13,11 +13,11 @@ export default async function MenuPage() {
   return (
     <section id="menu" className="min-h-screen bg-[#FAF9F6]">
       {/* Page header */}
-      <div className="bg-[#1A4B75] py-14 text-center">
-        <h1 className="text-5xl md:text-7xl font-bold text-white uppercase tracking-widest">
+      <div className="bg-[#1A4B75] px-6 py-7 md:py-14 text-center">
+        <h1 className="text-4xl md:text-7xl font-bold text-white uppercase tracking-widest">
           Our Menu
         </h1>
-        <p className="mt-3 text-white/60 text-xs uppercase tracking-widest">
+        <p className="mt-3 hidden sm:block text-white/60 text-xs uppercase tracking-widest">
           {items.length} items · {categories.join(' · ')}
         </p>
       </div>

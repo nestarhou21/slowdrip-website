@@ -45,12 +45,12 @@ export function Header() {
   const closeMobile = () => setMobileOpen(false);
 
   return (
-    <header className="sticky top-0 z-30 w-full bg-white/95 backdrop-blur-sm border-b border-gray-100">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-28 md:h-36 flex items-center justify-between gap-4">
+    <header className="sticky [@media(max-height:500px)]:static top-0 z-30 w-full bg-white/95 backdrop-blur-sm border-b border-gray-100">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-20 md:h-36 flex items-center justify-between gap-4">
 
         {/* Logo */}
-        <Link href="/" className="flex items-center flex-shrink-0 ml-3 md:ml-8">
-          <Image src="/asset/Logo/black_logo.png" alt="Slow Drip — cafe and eatery" width={220} height={48} className="h-24 md:h-32 w-auto" />
+        <Link href="/" className="flex items-center flex-shrink-0 -ml-2 sm:ml-3 md:ml-8">
+          <Image src="/asset/Logo/black_logo.png" alt="Slow Drip — cafe and eatery" width={220} height={48} className="h-20 md:h-32 w-auto" />
         </Link>
 
         {/* Desktop nav */}
@@ -96,19 +96,19 @@ export function Header() {
         <div className="flex items-center gap-1">
           <button
             onClick={openCart}
-            className="relative p-2 hover:bg-gray-50 rounded-full transition-colors"
+            className="relative p-3 hover:bg-gray-50 rounded-full transition-colors"
             aria-label="Open cart"
           >
             <ShoppingCart className="w-5 h-5 text-[#1A4B75]" />
             {count > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-[#1A4B75] text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+              <span className="absolute top-0.5 right-0.5 w-[18px] h-[18px] bg-[#1A4B75] text-white text-[10px] font-bold rounded-full flex items-center justify-center">
                 {count > 9 ? '9+' : count}
               </span>
             )}
           </button>
           <button
             onClick={() => setMobileOpen(v => !v)}
-            className="lg:hidden p-2 hover:bg-gray-50 rounded-full transition-colors"
+            className="lg:hidden p-3 hover:bg-gray-50 rounded-full transition-colors"
             aria-label="Toggle menu"
           >
             {mobileOpen

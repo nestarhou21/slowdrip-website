@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -22,7 +22,7 @@ const SWEETNESS_LABELS: Record<SweetnessOption, string> = {
 };
 
 const STEPS: { key: Step; label: string; icon: React.ReactNode }[] = [
-  { key: 'review',       label: 'Your Drinks', icon: <ShoppingBag className="w-4 h-4" /> },
+  { key: 'review',       label: 'Your Order', icon: <ShoppingBag className="w-4 h-4" /> },
   { key: 'details',      label: 'Your Details', icon: <User className="w-4 h-4" /> },
   { key: 'confirmation', label: 'Done',         icon: <Check className="w-4 h-4" /> },
 ];
@@ -37,10 +37,13 @@ function isValidPhone(phone: string) {
 
 export function CheckoutFlow() {
   const router = useRouter();
-  const { items, total, updateQuantity, removeItem, clearCart } = useCart();
+  const { items, total, updateQuantity, removeItem, clearCart, table, leaveTable } = useCart();
+  const hasDrinks = items.some(i => !i.notDrink);
 
   const [step, setStep] = useState<Step>('review');
   const [orderId] = useState(generateOrderId);
+  // What was sent, kept for the confirmation after the cart is emptied
+  const [placed, setPlaced] = useState<{ table: string | null; sweetness: string | null }>({ table: null, sweetness: null });
   // Order number assigned by the POS backend (shown on confirmation)
   const [posOrderNumber, setPosOrderNumber] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -56,11 +59,17 @@ export function CheckoutFlow() {
     notes: '',
   });
 
+  // Each step is a different length. Without this, a phone stays scrolled down
+  // at the footer and the order number is never seen.
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [step]);
+
   const stepIndex = STEPS.findIndex(s => s.key === step);
   // Delivery orders cannot be placed without somewhere to deliver to.
-  const canPlaceOrder =
-    isValidPhone(form.phone) &&
-    (form.pickupType !== 'delivery' || form.address.trim().length >= 6);
+  // At a table we know where they are, so the phone number is optional.
+  const canPlaceOrder = table
+    ? !form.phone.trim() || isValidPhone(form.phone)
+    : isValidPhone(form.phone) &&
+      (form.pickupType !== 'delivery' || form.address.trim().length >= 6);
 
   function set(field: keyof typeof form, value: string) {
     setForm(prev => ({ ...prev, [field]: value }));
@@ -80,10 +89,11 @@ export function CheckoutFlow() {
           })),
           customerName: form.name,
           phone: form.phone,
-          pickupType: form.pickupType,
+          pickupType: table ? 'dine-in' : form.pickupType,
+          table,
           address: form.address,
           telegram: form.telegram,
-          sweetness: form.sweetness,
+          sweetness: hasDrinks ? form.sweetness : null,
           notes: form.notes,
           total,
         }),
@@ -91,6 +101,7 @@ export function CheckoutFlow() {
       if (!res.ok) throw new Error('Failed to place order');
       const data = await res.json().catch(() => null);
       if (data?.orderId) setPosOrderNumber(data.orderId);
+      setPlaced({ table, sweetness: hasDrinks ? form.sweetness : null });
       clearCart();
       setStep('confirmation');
     } catch {
@@ -117,12 +128,12 @@ export function CheckoutFlow() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] py-10 px-4">
+    <div className="min-h-screen bg-[#FAF9F6] py-6 sm:py-10 px-4">
       <div className="max-w-xl mx-auto">
 
         {/* Step indicator */}
         {step !== 'confirmation' && (
-          <div className="flex items-center justify-between mb-10">
+          <div className="flex items-center justify-between mb-6 sm:mb-10">
             {STEPS.slice(0, 3).map((s, i) => (
               <div key={s.key} className="flex items-center">
                 <div className={`flex items-center gap-2 ${i <= stepIndex ? 'text-[#1A4B75]' : 'text-gray-300'}`}>
@@ -154,40 +165,43 @@ export function CheckoutFlow() {
 
             <div className="bg-white rounded-sm border border-gray-100 divide-y divide-gray-50">
               {items.map(item => (
-                <div key={item.cartId} className="flex items-center gap-4 p-4">
+                <div key={item.cartId} className="flex flex-wrap items-center gap-3 p-3 sm:gap-4 sm:p-4">
                   <div className="relative w-14 h-14 flex-shrink-0 rounded-sm overflow-hidden bg-gray-50">
                     <Image src={item.image} alt={item.name} fill className="object-cover p-1" />
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-[#1A4B75] truncate">{item.name}</p>
-                    <p className="text-[11px] text-gray-400">Size {item.size}</p>
+                  <div className="flex-1 min-w-28">
+                    <p className="text-sm font-semibold text-[#1A4B75] leading-tight line-clamp-2">{item.name}</p>
+                    {item.size && <p className="text-xs text-gray-500">Size {item.size}</p>}
                     <p className="text-xs font-bold text-[#1A4B75] mt-0.5">
                       ${(item.price * item.quantity).toFixed(2)}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="ml-auto flex items-center gap-0.5 sm:gap-2">
                     <div className="flex items-center border border-gray-200 rounded-sm">
                       <button
                         onClick={() => updateQuantity(item.cartId, item.quantity - 1)}
-                        className="p-1.5 hover:bg-gray-50 transition-colors"
+                        aria-label={`One less ${item.name}`}
+                        className="flex h-10 w-10 items-center justify-center hover:bg-gray-50 transition-colors"
                       >
-                        <Minus className="w-3 h-3 text-gray-400" />
+                        <Minus className="w-3.5 h-3.5 text-gray-600" />
                       </button>
                       <span className="text-xs font-bold w-6 text-center text-[#1A4B75]">
                         {item.quantity}
                       </span>
                       <button
                         onClick={() => updateQuantity(item.cartId, item.quantity + 1)}
-                        className="p-1.5 hover:bg-gray-50 transition-colors"
+                        aria-label={`One more ${item.name}`}
+                        className="flex h-10 w-10 items-center justify-center hover:bg-gray-50 transition-colors"
                       >
-                        <Plus className="w-3 h-3 text-gray-400" />
+                        <Plus className="w-3.5 h-3.5 text-gray-600" />
                       </button>
                     </div>
                     <button
                       onClick={() => removeItem(item.cartId)}
-                      className="text-gray-300 hover:text-red-400 transition-colors p-1"
+                      aria-label={`Remove ${item.name}`}
+                      className="-mr-2 p-2.5 text-gray-400 hover:text-red-500 transition-colors"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <X className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
@@ -217,31 +231,40 @@ export function CheckoutFlow() {
 
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold uppercase tracking-widest text-gray-500">
-                  Phone Number <span className="text-red-400">*</span>
+                  Phone Number {table ? <span className="text-gray-500 normal-case">(optional)</span> : <span className="text-red-400">*</span>}
                 </label>
                 <input
                   type="tel"
                   value={form.phone}
                   onChange={e => set('phone', e.target.value)}
                   placeholder="+855 12 345 678"
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-sm text-sm focus:outline-none focus:border-[#1A4B75] transition-colors"
+                  className="w-full px-4 py-3 sm:py-2.5 border border-gray-200 rounded-sm text-base sm:text-sm focus:outline-none focus:border-[#1A4B75] transition-colors"
                 />
-                <p className="text-[10px] text-gray-400">So we can reach you if there&apos;s an issue with your order.</p>
+                <p className="text-xs text-gray-500">So we can reach you if there&apos;s an issue with your order.</p>
               </div>
 
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold uppercase tracking-widest text-gray-500">
-                  Your Name <span className="text-gray-300 normal-case">(optional)</span>
+                  Your Name <span className="text-gray-500 normal-case">(optional)</span>
                 </label>
                 <input
                   type="text"
                   value={form.name}
                   onChange={e => set('name', e.target.value)}
                   placeholder="e.g. Sophea"
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-sm text-sm focus:outline-none focus:border-[#1A4B75] transition-colors"
+                  className="w-full px-4 py-3 sm:py-2.5 border border-gray-200 rounded-sm text-base sm:text-sm focus:outline-none focus:border-[#1A4B75] transition-colors"
                 />
               </div>
 
+              {table ? (
+                <div className="rounded-sm border border-[#1A4B75]/20 bg-[#1A4B75]/[0.03] p-4">
+                  <p className="text-base font-bold text-[#1A4B75]">Table {table}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-gray-600">Stay in your seat. We&apos;ll bring your order to you.</p>
+                  <button onClick={leaveTable} className="mt-1 py-2 text-left text-xs text-[#1A4B75] underline underline-offset-2">
+                    Not at this table? Choose pickup or delivery
+                  </button>
+                </div>
+              ) : (
               <div className="space-y-2">
                 <label className="text-[11px] font-bold uppercase tracking-widest text-gray-500">
                   Order Type
@@ -251,7 +274,7 @@ export function CheckoutFlow() {
                     <button
                       key={type}
                       onClick={() => set('pickupType', type)}
-                      className={`py-2.5 text-xs font-bold uppercase tracking-widest rounded-sm border transition-all ${
+                      className={`py-3 sm:py-2.5 text-xs font-bold uppercase tracking-wide sm:tracking-widest rounded-sm border transition-all ${
                         form.pickupType === type
                           ? 'bg-[#1A4B75] text-white border-[#1A4B75]'
                           : 'bg-white text-gray-500 border-gray-200 hover:border-[#1A4B75]/40'
@@ -282,29 +305,30 @@ export function CheckoutFlow() {
                       onChange={e => set('address', e.target.value)}
                       placeholder="Street, house number, building, floor &mdash; and any landmark that helps us find you"
                       rows={3}
-                      className="w-full px-4 py-2.5 border border-gray-200 rounded-sm text-sm focus:outline-none focus:border-[#1A4B75] transition-colors resize-none"
+                      className="w-full px-4 py-3 sm:py-2.5 border border-gray-200 rounded-sm text-base sm:text-sm focus:outline-none focus:border-[#1A4B75] transition-colors resize-none"
                     />
-                    <p className="text-[10px] text-gray-400">You can also share a Google Maps or Telegram location link.</p>
+                    <p className="text-xs text-gray-500">You can also share a Google Maps or Telegram location link.</p>
                   </div>
 
                   <div className="space-y-1.5">
                     <label className="text-[11px] font-bold uppercase tracking-widest text-gray-500">
-                      Telegram Username <span className="text-gray-300 normal-case">(optional)</span>
+                      Telegram Username <span className="text-gray-500 normal-case">(optional)</span>
                     </label>
                     <input
                       type="text"
                       value={form.telegram}
                       onChange={e => set('telegram', e.target.value)}
                       placeholder="@yourname"
-                      className="w-full px-4 py-2.5 border border-gray-200 rounded-sm text-sm focus:outline-none focus:border-[#1A4B75] transition-colors"
+                      className="w-full px-4 py-3 sm:py-2.5 border border-gray-200 rounded-sm text-base sm:text-sm focus:outline-none focus:border-[#1A4B75] transition-colors"
                     />
-                    <p className="text-[10px] text-gray-400">Leave empty and we&apos;ll reach you on the phone number above.</p>
+                    <p className="text-xs text-gray-500">Leave empty and we&apos;ll reach you on the phone number above.</p>
                   </div>
                 </div>
               )}
               </div>
+              )}
 
-              <div className="space-y-2">
+              {hasDrinks && <div className="space-y-2">
                 <label className="text-[11px] font-bold uppercase tracking-widest text-gray-500">
                   Sweetness Level
                 </label>
@@ -313,20 +337,20 @@ export function CheckoutFlow() {
                     <button
                       key={level}
                       onClick={() => set('sweetness', level)}
-                      className={`flex flex-col items-center py-2 rounded-sm border text-center transition-all ${
+                      className={`flex flex-col items-center py-2.5 sm:py-2 rounded-sm border text-center transition-all ${
                         form.sweetness === level
                           ? 'bg-[#1A4B75] text-white border-[#1A4B75]'
                           : 'bg-white text-gray-500 border-gray-200 hover:border-[#1A4B75]/40'
                       }`}
                     >
-                      <span className="text-[11px] font-bold">{level}</span>
-                      <span className={`text-[9px] leading-tight mt-0.5 ${form.sweetness === level ? 'text-white/70' : 'text-gray-400'}`}>
+                      <span className="text-sm sm:text-[11px] font-bold">{level}</span>
+                      <span className={`text-[10px] sm:text-[9px] leading-tight mt-0.5 ${form.sweetness === level ? 'text-white/70' : 'text-gray-400'}`}>
                         {SWEETNESS_LABELS[level]}
                       </span>
                     </button>
                   ))}
                 </div>
-              </div>
+              </div>}
 
               <div className="space-y-1.5">
                 <label className="text-[11px] font-bold uppercase tracking-widest text-gray-500">
@@ -337,7 +361,7 @@ export function CheckoutFlow() {
                   onChange={e => set('notes', e.target.value)}
                   placeholder="Less ice, extra shot, allergies, etc."
                   rows={3}
-                  className="w-full px-4 py-2.5 border border-gray-200 rounded-sm text-sm focus:outline-none focus:border-[#1A4B75] transition-colors resize-none"
+                  className="w-full px-4 py-3 sm:py-2.5 border border-gray-200 rounded-sm text-base sm:text-sm focus:outline-none focus:border-[#1A4B75] transition-colors resize-none"
                 />
               </div>
             </div>
@@ -347,10 +371,12 @@ export function CheckoutFlow() {
               <Banknote className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
               <div>
                 <p className="text-sm font-bold text-emerald-900">
-                  {form.pickupType === 'delivery' ? 'Cash on Delivery' : 'Pay When You Collect'}
+                  {table ? 'Pay at the Counter' : form.pickupType === 'delivery' ? 'Cash on Delivery' : 'Pay When You Collect'}
                 </p>
                 <p className="text-xs text-emerald-800/80 mt-0.5 leading-relaxed">
-                  {form.pickupType === 'delivery'
+                  {table
+                    ? `No payment needed now. Pay at the counter and tell us you're at table ${table}.`
+                    : form.pickupType === 'delivery'
                     ? 'No payment needed now — simply pay our rider in cash when your order arrives.'
                     : 'No payment needed now — just pay at the counter when you pick up your drinks.'}
                 </p>
@@ -363,7 +389,7 @@ export function CheckoutFlow() {
             </div>
 
             {error && (
-              <p className="text-xs text-red-500 text-center">{error}</p>
+              <p role="alert" className="text-sm text-red-600 text-center">{error}</p>
             )}
 
             <div className="flex gap-3">
@@ -376,7 +402,7 @@ export function CheckoutFlow() {
               <button
                 onClick={() => { if (canPlaceOrder) placeOrder(); }}
                 disabled={!canPlaceOrder || submitting}
-                className="flex-1 flex items-center justify-center gap-2 py-3.5 bg-[#1A4B75] text-white text-sm font-bold uppercase tracking-widest rounded-sm hover:bg-[#1A4B75]/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                className="flex-1 flex items-center justify-center gap-2 py-3.5 bg-[#1A4B75] text-white text-sm font-bold uppercase tracking-wider sm:tracking-widest rounded-sm hover:bg-[#1A4B75]/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {submitting ? 'Placing Order…' : <>Place Order <ChevronRight className="w-4 h-4" /></>}
               </button>
@@ -386,14 +412,14 @@ export function CheckoutFlow() {
 
         {/* ── Confirmation ── */}
         {step === 'confirmation' && (
-          <div className="flex flex-col items-center text-center py-12 space-y-6">
+          <div className="flex flex-col items-center text-center py-6 sm:py-12 space-y-6">
             <div className="w-16 h-16 rounded-full bg-[#1A4B75] flex items-center justify-center">
               <PartyPopper className="w-8 h-8 text-white" />
             </div>
             <div>
               <h1 className="text-2xl font-bold text-[#1A4B75]">Order Placed!</h1>
               <p className="text-sm text-gray-500 mt-2">
-                Thank you, {form.name || 'friend'}. Your order is confirmed.
+                Thank you, {form.name || 'friend'}. {placed.table ? 'Our team has your order.' : 'Your order is confirmed.'}
               </p>
             </div>
 
@@ -403,24 +429,28 @@ export function CheckoutFlow() {
                 <span className="font-mono font-bold text-[#1A4B75]">{posOrderNumber ?? orderId}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-gray-500">Type</span>
+                <span className="text-gray-500">{placed.table ? 'Table' : 'Type'}</span>
                 <span className="font-semibold text-[#1A4B75]">
-                  {form.pickupType === 'dine-in' ? 'Dine In' : form.pickupType === 'takeaway' ? 'Takeaway' : 'Delivery'}
+                  {placed.table ? placed.table : form.pickupType === 'dine-in' ? 'Dine In' : form.pickupType === 'takeaway' ? 'Takeaway' : 'Delivery'}
                 </span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-gray-500">Payment</span>
                 <span className="font-semibold text-[#1A4B75]">
-                  {form.pickupType === 'delivery' ? 'Cash on Delivery' : 'Cash on Pickup'}
+                  {placed.table ? 'At the counter' : form.pickupType === 'delivery' ? 'Cash on Delivery' : 'Cash on Pickup'}
                 </span>
               </div>
-              <div className="flex justify-between text-sm">
+              {placed.sweetness && <div className="flex justify-between text-sm">
                 <span className="text-gray-500">Sweetness</span>
-                <span className="font-semibold text-[#1A4B75]">{form.sweetness}</span>
-              </div>
+                <span className="font-semibold text-[#1A4B75]">{placed.sweetness}</span>
+              </div>}
             </div>
 
-            {form.pickupType === 'delivery' ? (
+            {placed.table ? (
+              <p className="text-sm text-gray-600 max-w-xs leading-relaxed">
+                Stay in your seat and we&apos;ll bring it to table {placed.table}. Pay at the counter with your order number.
+              </p>
+            ) : form.pickupType === 'delivery' ? (
               <div className="w-full max-w-sm rounded-sm border border-[#1A4B75]/20 bg-[#1A4B75]/[0.03] p-4 space-y-2 text-left">
                 <p className="text-xs font-bold text-[#1A4B75] flex items-center gap-1.5">
                   <Bike className="w-3.5 h-3.5" /> Delivering to
