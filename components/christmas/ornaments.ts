@@ -914,21 +914,33 @@ export function buildPostcard(to: string, wish: string, gems: boolean) {
     if (to) c.fillText(to, 62, 98, 516);
     c.fillStyle = '#5d4a4f';
     if (wish) {
-      c.font = '36px sans-serif';
       // Khmer has no spaces between words, so wrap by letter cluster, not by word
       const Seg = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter(undefined, { granularity: 'word' }) : null;
       const parts = Seg ? Array.from(Seg.segment(wish), (s) => s.segment) : wish.split(/(\s+)/);
-      let line = '';
-      let y = to ? 175 : 100;
-      for (const part of parts) {
-        if (c.measureText(line + part).width > 510 && line) {
-          if (y > 330) { line += '…'; break; }
-          c.fillText(line, 62, y, 516);
-          line = part.trimStart();
-          y += 52;
-        } else line += part;
-      }
-      c.fillText(line, 62, y, 516);
+      const top = to ? 145 : 62;
+      const room = 385 - top;
+      const wrap = () => {
+        const lines = [''];
+        for (const part of parts) {
+          const [first, ...rest] = part.split('\n');
+          if (lines[lines.length - 1] && c.measureText(lines[lines.length - 1] + first).width > 510) lines.push(first.trimStart());
+          else lines[lines.length - 1] += first;
+          lines.push(...rest);
+        }
+        return lines;
+      };
+      // A longer wish is written smaller, down to a size that still reads as writing
+      let size = 38;
+      let lines: string[];
+      do {
+        size -= 2;
+        c.font = `${size}px sans-serif`;
+        lines = wrap();
+      } while (size > 20 && lines.length * size * 1.42 > room);
+      const step = size * 1.42;
+      const fits = Math.floor(room / step);
+      if (lines.length > fits) { lines = lines.slice(0, fits); lines[fits - 1] += '…'; }
+      lines.forEach((l, i) => c.fillText(l, 62, top + step * (i + 0.5), 516));
     } else {
       c.globalAlpha = 0.35;
       for (let i = to ? 1 : 0; i < 4; i++) c.fillRect(62, 105 + i * 72, i % 2 ? 420 : 500, 9);

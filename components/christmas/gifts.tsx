@@ -11,9 +11,15 @@ const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 const PRIMARY = `rounded-full bg-[#8a1230] px-6 py-3.5 text-center text-sm font-semibold text-white transition-colors hover:bg-[#6d0d25] disabled:opacity-60 ${FOCUS}`;
 const INPUT = `mt-1.5 block w-full rounded-lg border border-[#54102a]/25 bg-white px-3 py-2.5 text-base font-normal text-[#2b2024] ${FOCUS}`;
 const LABEL = 'block text-sm font-semibold text-[#54102a]';
+/** One of the toys the cafe has in stock */
+const anySurprise = () => {
+  const inStock = SURPRISES.filter((s) => !s.out);
+  const from = inStock.length ? inStock : SURPRISES;
+  return from[Math.floor(Math.random() * from.length)].id;
+};
 const thumb = (id: string) => `/asset/christmas/items/${id}.webp`;
 
-/** A friend writes a note, picks a box and what jumps out of it. */
+/** A friend writes a note and picks a box. What jumps out of it is a surprise to them too. */
 export function AddGift({ open, onOpenChange, tree, to, onAdded }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
@@ -21,15 +27,14 @@ export function AddGift({ open, onOpenChange, tree, to, onAdded }: {
   to: string;
   onAdded: (g: Gift) => void;
 }) {
-  const surprises = SURPRISES.filter((s) => !s.out);
   const [sender, setSender] = useState('');
   const [message, setMessage] = useState('');
   const [box, setBox] = useState<string>(BOXES[0].id);
-  const [surprise, setSurprise] = useState(surprises[0]?.id ?? SURPRISES[0].id);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   // Kept until it is accepted, so trying again never leaves the same gift twice
   const id = useRef('');
+  const surprise = useRef('');
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,10 +43,12 @@ export function AddGift({ open, onOpenChange, tree, to, onAdded }: {
     setSending(true);
     setError('');
     id.current ||= crypto.randomUUID();
+    surprise.current ||= anySurprise();
     try {
-      await sendGift(tree, { id: id.current, sender: sender.trim(), message: message.trim(), box, surprise });
+      await sendGift(tree, { id: id.current, sender: sender.trim(), message: message.trim(), box, surprise: surprise.current });
       const gift = { id: id.current, box };
       id.current = '';
+      surprise.current = '';
       setMessage('');
       onAdded(gift);
     } catch (err) {
@@ -74,7 +81,6 @@ export function AddGift({ open, onOpenChange, tree, to, onAdded }: {
               <textarea required rows={3} maxLength={GIFT_LIMITS.message} value={message} onChange={(e) => setMessage(e.target.value)} className={`${INPUT} resize-none`} />
             </label>
             <Pick legend="The box" name="gift-box" options={BOXES} value={box} onChange={setBox} image={(b) => thumb(`box-${b}`)} />
-            <Pick legend="What jumps out, on screen" name="gift-surprise" options={surprises} value={surprise} onChange={setSurprise} image={thumb} />
           </div>
           {error && <p role="alert" className="mt-4 text-sm font-medium leading-relaxed text-[#8a1230]">{error}</p>}
           <button type="submit" disabled={sending} className={`${PRIMARY} mt-6 w-full`}>
@@ -155,11 +161,11 @@ export function GiftNote({ gift, tree, treeKey, next, onClose, onRemoved }: {
             </DialogPrimitive.Description>
             <div className="mt-5 flex flex-wrap items-center gap-2.5">
               {next && (
-                <button type="button" onClick={next.open} className={PRIMARY}>
+                <button type="button" onClick={next.open} className={`flex-1 whitespace-nowrap ${PRIMARY}`}>
                   {next.left ? `Open the next gift (${next.left} left)` : 'See the next gift'}
                 </button>
               )}
-              <button type="button" onClick={onClose} className={next ? `rounded-full px-4 py-3.5 text-sm font-semibold text-[#54102a] hover:underline ${FOCUS}` : PRIMARY}>
+              <button type="button" onClick={onClose} className={next ? `flex-1 whitespace-nowrap rounded-full border border-[#54102a]/30 px-6 py-3.5 text-center text-sm font-semibold text-[#54102a] transition-colors hover:border-[#54102a] ${FOCUS}` : PRIMARY}>
                 Back to the tree
               </button>
             </div>

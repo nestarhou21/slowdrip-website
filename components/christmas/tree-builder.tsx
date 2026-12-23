@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
+import { ChevronLeft, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { bricolage } from '@/lib/fonts';
 import {
@@ -468,12 +469,26 @@ export function TreeBuilder() {
       },
   }[mode];
 
+  // The last step has no Next, so Back goes after the content instead of in a
+  // bar that would cover part of it.
+  const lastStep = tabIndex === TABS.length - 1;
+  const backButton = (
+    <button
+      type="button"
+      onClick={() => (tabIndex === 0 ? (setMode('intro'), setHasDraft(true), setNote(null)) : goTo(TABS[tabIndex - 1].id))}
+      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#54102a]/30 py-3 pl-4 pr-5 text-sm font-semibold text-[#54102a] transition-colors hover:border-[#54102a] ${FOCUS}`}
+    >
+      {tabIndex === 0 ? <X className="h-4 w-4" aria-hidden /> : <ChevronLeft className="h-4 w-4" aria-hidden />}
+      {tabIndex === 0 ? 'Close' : 'Back'}
+    </button>
+  );
+
   return (
     <section
       ref={section}
       aria-label="Decorate a Christmas tree"
-      className={`relative flex w-full flex-col overflow-hidden scroll-mt-20 md:scroll-mt-36 lg:h-[calc(100svh-9rem)] lg:min-h-[620px] lg:flex-row ${
-        editing ? '' : 'min-h-[calc(100svh-5rem)] md:min-h-[calc(100svh-9rem)]'}`}
+      className={`relative flex w-full flex-col overflow-hidden scroll-mt-(--header-h) lg:h-[calc(100svh-var(--header-h))] lg:flex-row ${
+        editing ? 'lg:min-h-[480px]' : 'min-h-[calc(100svh-var(--header-h))] lg:min-h-[620px]'}`}
       style={{ background: `radial-gradient(90% 80% at 62% 38%, ${backdrop.from}, ${backdrop.to})` }}
     >
       {/* ── Words ── */}
@@ -542,7 +557,7 @@ export function TreeBuilder() {
 
       {/* ── Tree ── */}
       <div className={`relative min-w-0 lg:order-none lg:h-auto lg:flex-1 ${
-        editing ? 'order-first h-[42svh] min-h-[270px]' : showGifts ? 'order-first h-[50svh] min-h-[340px]' : 'min-h-[400px] flex-1'}`}>
+        editing ? 'order-first h-[42svh] min-h-[180px] lg:min-h-[270px]' : showGifts ? 'order-first h-[50svh] min-h-[340px]' : 'min-h-[400px] flex-1'}`}>
         <div ref={host} className={`absolute inset-0 transition-opacity duration-700 ${showGifts ? '[mask-image:linear-gradient(to_top,transparent,black_4%)] lg:[mask-image:linear-gradient(to_right,transparent,black_18%)]' : ''} ${status === 'ready' ? 'opacity-100' : 'opacity-0'}`} />
         <p className="sr-only">
           {wrapped ? 'A big wrapped gift box.' : `A small potted cypress with ${tree.items.length ? tree.items.map((p) => ITEM_BY_ID.get(p.id)!.name).join(', ') : 'nothing on it yet'}.${showGifts && gifts.length ? ` ${count(gifts.length)} under it.` : ''}`}
@@ -583,7 +598,7 @@ export function TreeBuilder() {
 
       {/* ── Picking panel ── */}
       {editing && (
-        <div className="flex h-[calc(58svh-5rem)] min-h-[340px] flex-col bg-white text-[#2b2024] md:h-[calc(58svh-9rem)] lg:order-first lg:h-auto lg:w-[430px] lg:shrink-0">
+        <div className="flex h-[calc(58svh-var(--header-h))] min-h-[240px] flex-col bg-white text-[#2b2024] lg:order-first lg:h-auto lg:w-[430px] lg:shrink-0">
           <div ref={tabBar} className="no-scrollbar relative flex shrink-0 gap-1 overflow-x-auto border-b border-[#54102a]/12 px-3 pt-2 lg:grid lg:grid-cols-4 lg:px-5 lg:pt-3">
             {TABS.map((t) => {
               const n = isKind(t.id) ? countKind(tree.items, t.id) : null;
@@ -713,24 +728,17 @@ export function TreeBuilder() {
                   </div>
                 )}
                 <TrayList tree={tree} />
+                <div className="mt-6">{backButton}</div>
               </>
             )}
           </div>
 
-          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#54102a]/12 px-5 py-3 lg:px-7 lg:py-4">
-            <button
-              type="button"
-              onClick={() => (tabIndex === 0 ? (setMode('intro'), setHasDraft(true), setNote(null)) : goTo(TABS[tabIndex - 1].id))}
-              className={`rounded-full px-3 py-2.5 text-sm font-semibold text-[#54102a] hover:underline ${FOCUS}`}
-            >
-              {tabIndex === 0 ? 'Close' : 'Back'}
+          {!lastStep && <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#54102a]/12 px-5 py-3 lg:px-7">
+            {backButton}
+            <button type="button" onClick={() => goTo(TABS[tabIndex + 1].id)} className={`${PRIMARY} py-3`}>
+              Next: {TABS[tabIndex + 1].next}
             </button>
-            {tabIndex < TABS.length - 1 && (
-              <button type="button" onClick={() => goTo(TABS[tabIndex + 1].id)} className={`${PRIMARY} py-3`}>
-                Next: {TABS[tabIndex + 1].next}
-              </button>
-            )}
-          </div>
+          </div>}
         </div>
       )}
 
@@ -762,7 +770,7 @@ export function TreeBuilder() {
 
       <Dialog open={cardOpen} onOpenChange={setCardOpen}>
         <DialogContent className="gap-0 rounded-md border-0 bg-[#fffdf8] p-3 text-[#2b2024] sm:max-w-xl [&>button]:right-7 [&>button]:top-7">
-          <div className="border-2 border-[#8a1230] px-6 py-8 sm:px-10 sm:py-10">
+          <div tabIndex={0} className="max-h-[calc(90svh-1.5rem)] overflow-y-auto border-2 border-[#8a1230] px-6 py-8 outline-none focus-visible:ring-2 focus-visible:ring-[#8a1230]/40 sm:px-10 sm:py-10">
             <DialogTitle className={`${bricolage.className} break-words text-3xl font-bold tracking-normal text-[#8a1230]`}>
               {tree.to ? `To ${tree.to}` : 'To you'}
             </DialogTitle>
@@ -928,7 +936,7 @@ function Field({ label, value, max, long, onChange }: {
         {long && <span className="font-normal tabular-nums text-[#6b565d]">{value.length}/{max}</span>}
       </span>
       {long
-        ? <textarea rows={4} maxLength={max} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} resize-none`} />
+        ? <textarea rows={7} maxLength={max} value={value} onChange={(e) => onChange(e.target.value)} className={`${cls} resize-none`} />
         : <input type="text" maxLength={max} value={value} autoComplete="off" onChange={(e) => onChange(e.target.value)} className={cls} />}
     </label>
   );

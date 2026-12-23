@@ -91,7 +91,11 @@ export type TreeState = {
   wish: string;
 };
 
-export const LIMITS = { name: 24, wish: 180 };
+/**
+ * The wish travels inside the link. 500 Khmer letters make a link of about 2,400
+ * characters, which still fits in one Telegram message (4,096).
+ */
+export const LIMITS = { name: 24, wish: 500 };
 
 /** Where pieces go by default: big low, small high, friend at the front. */
 export const SLOTS: Record<ItemKind, [number, number][]> = {

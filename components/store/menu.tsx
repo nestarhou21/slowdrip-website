@@ -145,7 +145,7 @@ export function Menu({ items }: { items: MenuItem[] }) {
   return (
     <div>
       {/* Search + filter bar */}
-      <div className="sticky [@media(max-height:500px)]:static top-20 md:top-36 z-20 bg-white/95 backdrop-blur-sm border-b border-gray-100 px-4 py-2.5 sm:py-3">
+      <div className="sticky [@media(max-height:500px)]:static top-(--header-h) z-20 bg-white/95 backdrop-blur-sm border-b border-gray-100 px-4 py-2.5 sm:py-3">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row gap-2 sm:gap-3 items-stretch sm:items-center justify-between">
           {/* Search */}
           <div className="relative w-full sm:w-60">
