@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  BOOKING_DAYS_AHEAD, BOOKING_TIMES, ITEM_BY_ID, MAX_GUESTS, RIBBONS, WRAPS, shopTime, trayRows,
+  BOOKING_DAYS_AHEAD, BOOKING_TIMES, ITEM_BY_ID, MAX_GUESTS, RIBBONS, WRAPS, clock, shopTime, trayRows,
 } from '@/lib/christmas-data';
 import { sendMessage } from '@/lib/telegram';
 
@@ -8,6 +8,30 @@ const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s
 // The message is sent as Telegram HTML
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const bad = (error: string) => NextResponse.json({ error }, { status: 400 });
+
+/**
+ * Sends to the Christmas bot if it has its own settings, then to the bot that
+ * announces orders if that fails. Unlike orders, this message is the only record
+ * of the booking, so it only counts as sent once Telegram accepts it.
+ */
+async function deliver(message: string) {
+  const { TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, CHRISTMAS_TELEGRAM_BOT_TOKEN, CHRISTMAS_TELEGRAM_CHAT_ID } = process.env;
+  const bots = [
+    { name: 'Christmas bot', token: CHRISTMAS_TELEGRAM_BOT_TOKEN, chat: CHRISTMAS_TELEGRAM_CHAT_ID || TELEGRAM_CHAT_ID },
+    { name: 'orders bot', token: TELEGRAM_BOT_TOKEN, chat: TELEGRAM_CHAT_ID },
+  ];
+  for (const { name, token, chat } of bots) {
+    if (!token || !chat) continue;
+    try {
+      const sent = await sendMessage(chat, message, token);
+      if (sent?.ok) return true;
+      console.error(`Christmas booking refused by the ${name}:`, sent?.description);
+    } catch (err) {
+      console.error(`Christmas booking could not reach the ${name}:`, (err as Error).name);
+    }
+  }
+  return false;
+}
 
 /** Christmas table requests. They go straight to the team's Telegram chat. */
 export async function POST(req: NextRequest) {
@@ -38,7 +62,7 @@ export async function POST(req: NextRequest) {
     `<b>Phone:</b> ${esc(phone)}`,
     telegram ? `<b>Telegram:</b> ${esc(telegram)}` : '',
     `<b>Day:</b> ${date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}`,
-    `<b>Time:</b> ${time}`,
+    `<b>Time:</b> ${clock(time)}`,
     `<b>People:</b> ${guests}`,
   ].filter((l, i) => l || i === 1);
 
@@ -59,18 +83,8 @@ export async function POST(req: NextRequest) {
     lines.push('', '<b>Their tree</b>', ...rows.map((r) => `${r.label}: ${r.value}`));
     if (check.length) lines.push('', `⚠️ <b>Check we still have:</b> ${check.join(', ')}`);
   }
-  lines.push('', 'Please contact them to confirm.');
+  lines.push('', '👉 Please contact them to confirm.', 'We told them there is no deadline: if they do not finish, we keep their tree so they can come back.');
 
-  // Unlike orders, this message is the only record of the booking. Never say it
-  // was sent unless Telegram accepted it.
-  const chatId = process.env.TELEGRAM_CHAT_ID;
-  try {
-    if (!chatId || !process.env.TELEGRAM_BOT_TOKEN) throw new Error('Telegram is not configured');
-    const sent = await sendMessage(chatId, lines.join('\n'));
-    if (!sent?.ok) throw new Error(`Telegram refused it: ${sent?.description ?? 'unknown reason'}`);
-  } catch (err) {
-    console.error('Christmas booking was not delivered:', err);
-    return NextResponse.json({ error: 'Your booking did not reach us. Message us on Telegram instead, or just walk in.' }, { status: 502 });
-  }
-  return NextResponse.json({ ok: true }, { status: 201 });
+  if (await deliver(lines.join('\n'))) return NextResponse.json({ ok: true }, { status: 201 });
+  return NextResponse.json({ error: 'Your booking did not reach us. Message us on Telegram instead, or just walk in.' }, { status: 502 });
 }

@@ -150,8 +150,12 @@ export default function ChristmasPage() {
           <div className="self-start rounded-3xl bg-[#f6dbe2] p-8 md:p-10">
             <h2 className={`${bricolage.className} text-3xl font-bold leading-tight`}>Your visit</h2>
             <p className="mt-4 text-base leading-relaxed">
-              Give yourself about 45 minutes. Order a drink, sit at a round table and take your time.
-              When you finish, we will take your photo at the big lit tree and pack yours to carry home.
+              Order a drink, sit at a round table and take your time. A small tree takes about 45 minutes, but there
+              is no deadline. If you need longer, leave it with us. We will keep it for you, and you can come back any
+              day to finish it.
+            </p>
+            <p className="mt-4 text-base leading-relaxed">
+              When it is done, we will take your photo at the big lit tree and pack yours to carry home.
             </p>
             <p className="mt-4 text-base leading-relaxed">
               Send a booking and our team will contact you to confirm, or just walk in.

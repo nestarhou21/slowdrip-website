@@ -36,7 +36,7 @@ const WELCOME_KEY = 'slowdrip-christmas-welcome';
 const WELCOME_STEPS = [
   { image: 'step-tray', title: 'Decorate a tree here', text: 'Pick from the pieces we have at the shop.' },
   { image: 'step-postcard', title: 'Book a table, or walk in', text: 'Send a booking and our team will contact you. Or come any day, 7:00 AM to 8:00 PM.' },
-  { image: 'step-photo', title: 'Make it at Slow Drip', text: 'We help you find your pieces, then you take your tree home.' },
+  { image: 'step-photo', title: 'Make it at Slow Drip', text: 'No deadline. If you need more time, we keep your tree and you come back any day to finish it.' },
 ];
 const HINT = 'Drag a piece to move it. Drag the tree to turn it.';
 
@@ -692,6 +692,7 @@ function TrayList({ tree }: { tree: TreeState }) {
       <h3 className={`${bricolage.className} text-xl font-bold text-[#54102a]`}>Make it for real</h3>
       <p className="mt-1 text-sm leading-relaxed text-[#5d4a4f]">
         Decorate this tree with your own hands at Slow Drip in Chroy Chongva. Book a table and our team will contact you, or just walk in.
+        There is no deadline: we keep your tree until you come back to finish it.
       </p>
       <a href="#book" className={`${PRIMARY} mt-4 block text-center`}>Book a table</a>
       <h4 className="mt-6 text-sm font-semibold text-[#54102a]">Your piece list</h4>

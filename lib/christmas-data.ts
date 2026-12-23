@@ -247,6 +247,12 @@ export const BOOKING_TIMES = Array.from({ length: 25 }, (_, i) =>
 export const MAX_GUESTS = 20;
 export const BOOKING_DAYS_AHEAD = 60;
 
+/** 14:30 as 2:30 PM */
+export const clock = (t: string) => {
+  const [h, m] = t.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+};
+
 /** Date and time in Phnom Penh (UTC+7, no daylight saving), as YYYY-MM-DD and HH:MM. */
 export function shopTime(offsetDays = 0) {
   const iso = new Date(Date.now() + (7 + offsetDays * 24) * 3_600_000).toISOString();

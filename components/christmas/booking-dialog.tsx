@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { bricolage } from '@/lib/fonts';
 import {
-  BOOKING_DAYS_AHEAD, BOOKING_TIMES, DRAFT_KEY, MAX_GUESTS, decodeTree, dropSoldOut, shopTime, trayOf, trayRows, type Tray,
+  BOOKING_DAYS_AHEAD, BOOKING_TIMES, DRAFT_KEY, MAX_GUESTS, clock, decodeTree, dropSoldOut, shopTime, trayOf, trayRows, type Tray,
 } from '@/lib/christmas-data';
 
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8a1230]';
@@ -13,14 +13,36 @@ const LABEL = 'block min-w-0 text-sm font-semibold text-[#54102a]';
 const PRIMARY = `rounded-full bg-[#8a1230] px-6 py-3.5 text-center text-sm font-semibold text-white transition-colors hover:bg-[#6d0d25] disabled:opacity-60 ${FOCUS}`;
 const TELEGRAM = 'https://t.me/+85598653599';
 
-const clock = (t: string) => {
-  const [h, m] = t.split(':').map(Number);
-  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
-};
+const MAPS = 'https://maps.app.goo.gl/UVNvhRhpQ3GGYuws8';
+
+const dayName = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 const timesOn = (day: string) => {
   const now = shopTime();
   return day === now.day ? BOOKING_TIMES.filter((t) => t > now.time) : BOOKING_TIMES;
 };
+
+function GoodToKnow() {
+  return (
+    <dl className="mt-5 space-y-3 rounded-2xl bg-[#1d3d2d] p-5 text-sm leading-relaxed text-white">
+      <div>
+        <dt className="font-semibold">No deadline, no rush</dt>
+        <dd className="text-[#d5e6da]">Not finished? Leave your tree with us. We will keep it for you, and you can come back any day to finish it.</dd>
+      </div>
+      <div>
+        <dt className="font-semibold">Where to find us</dt>
+        <dd className="text-[#d5e6da]">
+          Slow Drip, #188, St. Keo Chenda, Sangkat Chroy Chongva, Phnom Penh.{' '}
+          <a href={MAPS} target="_blank" rel="noopener noreferrer" className="font-semibold text-white underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">Get directions</a>
+        </dd>
+      </div>
+      <div>
+        <dt className="font-semibold">Open every day, 7:00 AM to 8:00 PM</dt>
+        <dd className="text-[#d5e6da]">No booking? Just walk in. We are happy to see you.</dd>
+      </div>
+    </dl>
+  );
+}
 
 /** Opens from any link to #book, so "slowdrip…/christmas#book" also works in a post or a chat. */
 export function BookingDialog() {
@@ -53,9 +75,17 @@ export function BookingDialog() {
       });
       setOpen(true);
     };
-    check();
+    // Phones are still settling the page width at first; opening then squashes the page behind the form
+    let timer: ReturnType<typeof setTimeout>;
+    const first = () => { timer = setTimeout(check, 250); };
+    if (document.readyState === 'complete') first();
+    else window.addEventListener('load', first, { once: true });
     window.addEventListener('hashchange', check);
-    return () => window.removeEventListener('hashchange', check);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('load', first);
+      window.removeEventListener('hashchange', check);
+    };
   }, []);
 
   useEffect(() => { if (state === 'sent') sentTitle.current?.focus(); }, [state]);
@@ -88,15 +118,13 @@ export function BookingDialog() {
       <DialogContent className="max-h-[92svh] gap-0 overflow-y-auto rounded-3xl border-0 bg-white p-6 text-[#2b2024] sm:max-w-lg sm:p-9">
         {state === 'sent' ? (
           <>
-            <DialogTitle ref={sentTitle} tabIndex={-1} className={`${bricolage.className} pr-8 text-3xl font-bold leading-tight tracking-tight text-[#54102a] outline-none`}>
-              We have your request
+            <DialogTitle ref={sentTitle} tabIndex={-1} className={`${bricolage.className} break-words pr-8 text-3xl font-bold leading-tight tracking-tight text-[#54102a] outline-none`}>
+              Thank you, {form.name.trim()}!
             </DialogTitle>
             <DialogDescription className="mt-3 text-base leading-relaxed text-[#2b2024]">
-              Our team will contact you on {form.phone} to confirm your table.
+              We have your booking request for {dayName(form.day)} at {clock(form.time)}. Our team will contact you on {form.phone} to confirm your table.
             </DialogDescription>
-            <p className="mt-4 text-base leading-relaxed text-[#5d4a4f]">
-              You can also walk in any day, 7:00 AM to 8:00 PM, at Slow Drip in Chroy Chongva.
-            </p>
+            <GoodToKnow />
             <div className="mt-7 flex flex-col gap-2.5">
               <button type="button" onClick={() => setOpen(false)} className={PRIMARY}>Back to my tree</button>
               <a href={TELEGRAM} target="_blank" rel="noopener noreferrer" className={`rounded-full px-6 py-3 text-center text-sm font-semibold text-[#54102a] underline underline-offset-4 ${FOCUS}`}>
@@ -110,8 +138,9 @@ export function BookingDialog() {
               Book a tree table
             </DialogTitle>
             <DialogDescription className="mt-2 text-sm leading-relaxed text-[#5d4a4f]">
-              At Slow Drip in Chroy Chongva. Send this and our team will contact you to confirm. Walking in is fine too.
+              Come and decorate a real tree with us in Chroy Chongva. Tell us when you would like to come, and our team will contact you to confirm.
             </DialogDescription>
+            <GoodToKnow />
             <div className="mt-5 grid grid-cols-2 gap-x-3 gap-y-4">
               <label className={`${LABEL} col-span-2`}>
                 Name

@@ -1,9 +1,7 @@
 import type { Order } from '@/types/order';
 
-const TELEGRAM_API_URL = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
-
-export async function sendMessage(chatId: string, text: string) {
-  const res = await fetch(`${TELEGRAM_API_URL}/sendMessage`, {
+export async function sendMessage(chatId: string, text: string, token = process.env.TELEGRAM_BOT_TOKEN) {
+  const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST',
     // Staff notification is best-effort: never let it delay or fail an order.
     signal: AbortSignal.timeout(6000),
