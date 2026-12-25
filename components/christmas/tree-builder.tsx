@@ -46,6 +46,44 @@ const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 const PRIMARY = `rounded-full bg-[#8a1230] px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#6d0d25] ${FOCUS}`;
 const SECONDARY = `rounded-full border border-[#54102a]/25 px-6 py-3.5 text-sm font-semibold text-[#54102a] transition-colors hover:border-[#54102a] ${FOCUS}`;
 
+/**
+ * A gift link is only recognised once the page's code has arrived, and on a slow
+ * phone that left the "make a tree" page showing first. This runs before that,
+ * and covers it with a short message until the gift is there.
+ */
+const GIFT_WAIT = 'gift-wait';
+const COVER_FOR_GIFTS = `if(/[#&]t=/.test(location.hash)){var s=document.createElement('style');s.id='${GIFT_WAIT}';s.textContent='.${GIFT_WAIT}{display:flex!important}';document.head.appendChild(s)}`;
+
+/** The photo of a look, if the tree still is exactly that look. */
+const photoOf = (t: TreeState) => {
+  const ids = (list: string[]) => [...list].sort().join();
+  return LOOKS.find((l) => ids(l.items) === ids(t.items.map((p) => p.id))
+    && Object.entries(l.style).every(([k, v]) => t[k as keyof TreeState] === v))?.image;
+};
+
+function Waiting({ text }: { text: string }) {
+  return (
+    <p role="status" className="flex flex-col items-center gap-4 text-center text-base font-medium">
+      <span aria-hidden className="flex gap-2">
+        {[0, 150, 300].map((d) => <span key={d} className="h-2.5 w-2.5 rounded-full bg-current motion-safe:animate-bounce" style={{ animationDelay: `${d}ms` }} />)}
+      </span>
+      {text}
+    </p>
+  );
+}
+
+/** Appears once it has fully arrived, never half a picture. */
+function Still({ src, size, waiting, className }: { src: string; size: [number, number]; waiting: string; className: string }) {
+  const [here, setHere] = useState(false);
+  return (
+    <>
+      {!here && <div className="absolute inset-0 flex items-center justify-center"><Waiting text={waiting} /></div>}
+      <Image src={src} alt="" width={size[0]} height={size[1]} sizes="(max-width: 1024px) 280px, 540px" priority onLoad={() => setHere(true)}
+        className={`object-contain transition-opacity duration-500 ${here ? 'opacity-100' : 'opacity-0'} ${className}`} />
+    </>
+  );
+}
+
 const thumb = (id: string) => `/asset/christmas/items/${id}.webp`;
 
 export function TreeBuilder() {
@@ -57,6 +95,8 @@ export function TreeBuilder() {
   const [hint, setHint] = useState(true);
   const [hasDraft, setHasDraft] = useState(false);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  /** The still picture stays under the 3D tree until that has faded in. */
+  const [stillGone, setStillGone] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
   const [welcome, setWelcome] = useState(false);
   const [shareUrl, setShareUrl] = useState('');
@@ -140,6 +180,7 @@ export function TreeBuilder() {
       }
     };
     readHash(true);
+    document.getElementById(GIFT_WAIT)?.remove();
     const onHash = () => readHash(false);
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
@@ -182,6 +223,12 @@ export function TreeBuilder() {
     return () => { gone = true; scene.current?.dispose(); scene.current = null; };
   }, [update]);
 
+  useEffect(() => {
+    if (status !== 'ready') return;
+    const timer = setTimeout(() => setStillGone(true), 700);
+    return () => clearTimeout(timer);
+  }, [status]);
+
   // Tips and undo step aside after a while so they never sit on top of the pot
   useEffect(() => {
     if (mode !== 'edit') return;
@@ -210,10 +257,13 @@ export function TreeBuilder() {
     unwrap: () => {
       if (!wrapped) return;
       if (scene.current) scene.current.unwrap();
-      else if (status === 'loading') openWhenReady.current = true;
+      else if (status === 'loading') {
+        openWhenReady.current = true;
+        setNote({ text: 'Your gift is almost here. It will open by itself.' });
+      }
       else actions.current.unwrapped();
     },
-    unwrapped: () => { setWrapped(false); markSeen(seenKey.current); },
+    unwrapped: () => { setWrapped(false); setNote(null); markSeen(seenKey.current); },
     sync: () => scene.current?.setWrapped(received && wrapped, pale),
   };
   useEffect(() => { actions.current.sync(); }, [received, wrapped, pale]);
@@ -371,6 +421,11 @@ export function TreeBuilder() {
         editing ? 'lg:min-h-[480px]' : 'min-h-[calc(100svh-var(--header-h))] lg:min-h-[620px]'}`}
       style={{ background: `radial-gradient(90% 80% at 62% 38%, ${backdrop.from}, ${backdrop.to})` }}
     >
+      <script dangerouslySetInnerHTML={{ __html: COVER_FOR_GIFTS }} />
+      <div className={`${GIFT_WAIT} absolute inset-0 z-20 hidden items-center justify-center bg-[#54102a] px-6 text-white`}>
+        <Waiting text="Your gift is on its way" />
+      </div>
+
       {/* ── Words ── */}
       {!editing && (
         <div className={`relative z-10 flex flex-col items-center px-6 text-center lg:w-[44%] lg:shrink-0 lg:items-start lg:justify-center lg:py-10 lg:pl-16 lg:pr-0 lg:text-left xl:pl-24 ${received ? 'pb-9 pt-4' : 'pt-10'} ${ink}`}>
@@ -413,11 +468,13 @@ export function TreeBuilder() {
         <p className="sr-only">
           {wrapped ? 'A big wrapped gift box.' : `A small potted cypress with ${tree.items.length ? tree.items.map((p) => ITEM_BY_ID.get(p.id)!.name).join(', ') : 'nothing on it yet'}.`}
         </p>
-        {status !== 'ready' && (
-          <div className="absolute inset-0 flex items-center justify-center p-6">
+        {!stillGone && (
+          <div className={`pointer-events-none absolute inset-0 flex items-center justify-center p-6 transition-opacity duration-700 ${ink} ${status === 'ready' ? 'opacity-0' : ''}`}>
             {wrapped
-              ? <Image src={thumb(pale ? 'box-burgundy' : 'box-drops')} alt="" width={256} height={256} priority className="h-56 w-56 object-contain" />
-              : <Image src={LOOKS[0].image} alt="" width={760} height={1120} priority className={`h-full w-auto object-contain ${status === 'loading' ? 'opacity-60' : ''}`} />}
+              ? <Still key="box" src={thumb(pale ? 'box-burgundy' : 'box-drops')} size={[256, 256]} waiting="Your gift is on its way" className="h-56 w-56" />
+              : photoOf(tree) || status === 'failed'
+                ? <Still key="tree" src={photoOf(tree) ?? LOOKS[0].image} size={[760, 1120]} waiting="Getting the tree ready" className="h-full w-auto" />
+                : status === 'loading' && <Waiting text="Getting the tree ready" />}
           </div>
         )}
 

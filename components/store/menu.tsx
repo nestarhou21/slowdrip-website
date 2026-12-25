@@ -3,24 +3,21 @@
 import { useState, useMemo } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Search, X, Plus, Coffee, ChevronDown } from 'lucide-react';
+import { Search, X, Plus, Coffee } from 'lucide-react';
 import { useCart } from '@/contexts/cart-context';
 import type { MenuItem } from '@/types/menu';
 import { isChristmas } from '@/lib/christmas-menu';
-import { SUGAR_LEVELS, type Sugar } from '@/lib/sugar';
 
 function parsePrice(p: string) {
   return parseFloat(p.replace('$', ''));
 }
 
-function MenuCard({ item }: { item: MenuItem }) {
+function MenuCard({ item, first }: { item: MenuItem; first: boolean }) {
   const { addItem } = useCart();
-  const onlyL = !item.priceM && !!item.priceL;
-  const [size, setSize] = useState<'M' | 'L'>(onlyL ? 'L' : 'M');
-  const [sugar, setSugar] = useState<Sugar>('100%');
-
-  const shown = size === 'L' && item.priceL ? item.priceL : item.priceM;
-  const price = shown ? parsePrice(shown) : 0;
+  const priceM = item.priceM ? parsePrice(item.priceM) : 0;
+  const priceL = item.priceL ? parsePrice(item.priceL) : 0;
+  const price = priceM || priceL;
+  const [photoIn, setPhotoIn] = useState(false);
 
   const christmas = isChristmas(item.category);
   const isTree = christmas && /tree/i.test(item.name);
@@ -31,9 +28,10 @@ function MenuCard({ item }: { item: MenuItem }) {
     addItem({
       menuItemId: item.id,
       name: item.name,
-      size: item.noSize ? undefined : size,
-      sugar: item.drink ? sugar : undefined,
+      size: item.noSize ? undefined : priceM ? 'M' : 'L',
+      sugar: item.drink ? '100%' : undefined,
       hot: item.hot,
+      prices: { M: priceM, L: priceL },
       price,
       image: item.image,
     });
@@ -43,18 +41,22 @@ function MenuCard({ item }: { item: MenuItem }) {
     <div className="group flex flex-col bg-white border border-gray-100 rounded-sm overflow-hidden shadow-sm hover:shadow-md transition-all duration-300">
       {/* Image */}
       <div className="relative aspect-square bg-[#FAF9F6] overflow-hidden">
-        {item.image ? (
+        {/* Holds the place until the photo is in, which takes a while on mobile data */}
+        {(!item.image || !photoIn) && (
+          <div className={`absolute inset-0 flex items-center justify-center ${item.image ? 'bg-[#efeae0] motion-safe:animate-pulse' : ''}`}>
+            <Coffee aria-hidden className="w-10 h-10 text-[#1A4B75]/15" />
+          </div>
+        )}
+        {item.image && (
           <Image
             src={item.image}
             alt={item.name}
             fill
+            priority={first}
+            onLoad={() => setPhotoIn(true)}
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
             className={`object-cover ${fillsCard ? '' : 'p-3'} group-hover:scale-105 transition-transform duration-500`}
           />
-        ) : (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <Coffee className="w-10 h-10 text-[#1A4B75]/15" />
-          </div>
         )}
         {/* Left off the Christmas photos, where it would cover the toppings */}
         {!christmas && (
@@ -69,53 +71,14 @@ function MenuCard({ item }: { item: MenuItem }) {
         <div className="flex-1">
           <h3 className="text-[13px] font-bold text-white leading-tight">{item.name}</h3>
           {item.description && (
-            <p className="text-[11px] text-white/75 leading-snug mt-1">{item.description}</p>
+            <p className="text-xs sm:text-[11px] text-white/75 leading-snug mt-1">{item.description}</p>
           )}
         </div>
 
-        {/* Size selector — single price when the item has no L size */}
-        {item.priceL && !onlyL ? (
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => setSize('M')}
-              className={`flex-1 sm:flex-none min-h-10 sm:min-h-0 text-xs sm:text-[11px] font-bold px-1 sm:px-2 py-1.5 whitespace-nowrap rounded-sm transition-all ${
-                size === 'M'
-                  ? 'bg-white text-[#1A4B75]'
-                  : 'text-white/80 border border-white/30 hover:border-white/60'
-              }`}
-            >
-              M {item.priceM}
-            </button>
-            <button
-              onClick={() => setSize('L')}
-              className={`flex-1 sm:flex-none min-h-10 sm:min-h-0 text-xs sm:text-[11px] font-bold px-1 sm:px-2 py-1.5 whitespace-nowrap rounded-sm transition-all ${
-                size === 'L'
-                  ? 'bg-white text-[#1A4B75]'
-                  : 'text-white/80 border border-white/30 hover:border-white/60'
-              }`}
-            >
-              L {item.priceL}
-            </button>
-          </div>
-        ) : (
-          <p className="text-xs font-bold text-white">{onlyL ? `Size L ${item.priceL}` : item.priceM || 'Price at the counter'}</p>
-        )}
-
-        {item.drink && (
-          <label className="relative flex min-h-10 sm:min-h-8 items-center justify-between rounded-sm border border-white/30 pl-2.5 text-xs font-bold text-white transition-colors hover:border-white/60 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-white">
-            Sugar
-            {/* 16px text, or an iPhone zooms the page in when it opens */}
-            <select
-              value={sugar}
-              onChange={e => setSugar(e.target.value as Sugar)}
-              aria-label={`Sugar for ${item.name}`}
-              className="absolute inset-0 w-full cursor-pointer appearance-none bg-transparent pr-7 text-right text-base sm:text-xs font-bold outline-none [text-align-last:right]"
-            >
-              {SUGAR_LEVELS.map(s => <option key={s} value={s} className="text-black">{s}</option>)}
-            </select>
-            <ChevronDown aria-hidden className="pointer-events-none absolute right-2 h-3.5 w-3.5" />
-          </label>
-        )}
+        {/* Size and sugar are chosen in the order, not here (see drink-options.tsx) */}
+        <p className="text-sm sm:text-xs font-bold text-white">
+          {!price ? 'Price at the counter' : priceM && priceL ? `From $${price.toFixed(2)}` : `$${price.toFixed(2)}`}
+        </p>
 
         {isTree && (
           <Link href="/christmas" className="py-2 sm:py-1 text-xs font-semibold text-white underline underline-offset-2">
@@ -218,7 +181,7 @@ export function Menu({ items }: { items: MenuItem[] }) {
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
-            {filtered.map(item => <MenuCard key={item.id} item={item} />)}
+            {filtered.map((item, i) => <MenuCard key={item.id} item={item} first={i < 4} />)}
           </div>
         )}
       </div>

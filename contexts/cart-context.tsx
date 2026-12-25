@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
 import type { Sugar } from '@/lib/sugar';
+import { MAX_QUANTITY } from '@/types/order';
 import { TABLE_KEY, cleanTable } from '@/lib/table';
 
 export interface CartItem {
@@ -13,6 +14,8 @@ export interface CartItem {
   /** Drinks only. */
   sugar?: Sugar;
   hot?: boolean;
+  /** What each size costs, so the size can be changed in the order. */
+  prices?: { M?: number; L?: number };
   /** 0 when staff give the price at the counter. */
   price: number;
   image: string;
@@ -28,6 +31,9 @@ interface CartContextValue {
   removeItem: (cartId: string) => void;
   updateQuantity: (cartId: string, quantity: number) => void;
   setSugar: (cartId: string, sugar: Sugar) => void;
+  setSize: (cartId: string, size: 'M' | 'L') => void;
+  /** Takes one out of a line, so it can have its own size and sugar. */
+  splitItem: (cartId: string) => void;
   clearCart: () => void;
   total: number;
   /** Names of things in the cart whose price is not in the total. */
@@ -83,7 +89,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         i => i.menuItemId === item.menuItemId && i.size === item.size && i.sugar === item.sugar
       );
       if (idx >= 0) {
-        return prev.map((i, n) => n === idx ? { ...i, quantity: i.quantity + 1 } : i);
+        return prev.map((i, n) => n === idx ? { ...i, quantity: Math.min(i.quantity + 1, MAX_QUANTITY) } : i);
       }
       return [...prev, { ...item, cartId: `${item.menuItemId}-${item.size ?? 'one'}-${item.sugar ?? ''}-${Date.now()}`, quantity: 1 }];
     });
@@ -99,12 +105,22 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (quantity <= 0) {
       setItems(prev => prev.filter(i => i.cartId !== cartId));
     } else {
-      setItems(prev => prev.map(i => i.cartId === cartId ? { ...i, quantity } : i));
+      setItems(prev => prev.map(i => i.cartId === cartId ? { ...i, quantity: Math.min(quantity, MAX_QUANTITY) } : i));
     }
   }, []);
 
   const setSugar = useCallback((cartId: string, sugar: Sugar) => {
     setItems(prev => prev.map(i => i.cartId === cartId ? { ...i, sugar } : i));
+  }, []);
+
+  const setSize = useCallback((cartId: string, size: 'M' | 'L') => {
+    setItems(prev => prev.map(i => i.cartId === cartId && i.prices?.[size] ? { ...i, size, price: i.prices[size] } : i));
+  }, []);
+
+  const splitItem = useCallback((cartId: string) => {
+    setItems(prev => prev.flatMap(i => i.cartId === cartId && i.quantity > 1
+      ? [{ ...i, quantity: i.quantity - 1 }, { ...i, quantity: 1, cartId: `${cartId}-${prev.length}-${Date.now()}` }]
+      : [i]));
   }, []);
 
   const clearCart = useCallback(() => setItems([]), []);
@@ -115,7 +131,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   return (
     <CartContext.Provider value={{
-      items, addItem, removeItem, updateQuantity, setSugar, clearCart,
+      items, addItem, removeItem, updateQuantity, setSugar, setSize, splitItem, clearCart,
       total, unpriced, count, isOpen,
       openCart: () => setIsOpen(true),
       closeCart: () => setIsOpen(false),

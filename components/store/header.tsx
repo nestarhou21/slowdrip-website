@@ -50,7 +50,7 @@ export function Header() {
 
         {/* Logo */}
         <Link href="/" className="flex items-center flex-shrink-0 -ml-2 sm:ml-3 md:ml-8">
-          <Image src="/asset/Logo/black_logo.png" alt="Slow Drip — cafe and eatery" width={220} height={48} className="h-(--logo-h) w-auto" />
+          <Image src="/asset/Logo/black_logo.png" alt="Slow Drip — cafe and eatery" width={220} height={48} sizes="130px" priority className="h-(--logo-h) w-auto" />
         </Link>
 
         {/* Desktop nav */}

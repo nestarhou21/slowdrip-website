@@ -8,6 +8,9 @@ export type OrderStatus =
   | 'completed'
   | 'cancelled';
 
+/** Of one drink, in one order. The shop's server refuses more. */
+export const MAX_QUANTITY = 50;
+
 export interface OrderItem {
   menuItemId: number;
   name: string;

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse, after } from 'next/server';
 import { notifyNewOrder } from '@/lib/telegram';
 import { cleanName, cleanTable } from '@/lib/table';
 import { isSugar } from '@/lib/sugar';
-import type { Order, OrderItem } from '@/types/order';
+import { MAX_QUANTITY, type Order, type OrderItem } from '@/types/order';
 
 const POS_API_URL = process.env.POS_API_URL ?? 'http://localhost:8000/api';
 
@@ -43,6 +43,9 @@ export async function POST(req: NextRequest) {
     const items: OrderItem[] = Array.isArray(body.items) ? body.items : [];
     if (!items.length || !items.every((i) => i?.name && Number(i.price) >= 0 && Number(i.quantity) >= 1 && (i.sugar == null || isSugar(i.sugar)))) {
       return NextResponse.json({ error: 'Your order is empty. Add something from the menu.' }, { status: 400 });
+    }
+    if (!items.every((i) => Number.isInteger(Number(i.quantity)) && Number(i.quantity) <= MAX_QUANTITY)) {
+      return NextResponse.json({ error: `You can order up to ${MAX_QUANTITY} of one item here. For more, please ask our staff.` }, { status: 400 });
     }
     const total = items.reduce((sum, i) => sum + Number(i.price) * Number(i.quantity), 0);
     const paid = body.paid === true;

@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { X, Minus, Plus, ShoppingBag } from 'lucide-react';
 import { itemPrice, useCart } from '@/contexts/cart-context';
-import { itemOptions } from '@/lib/sugar';
+import { DrinkOptions } from '@/components/store/drink-options';
 
 export function CartDrawer() {
   const { items, isOpen, closeCart, removeItem, updateQuantity, total, unpriced, count, table } = useCart();
@@ -21,6 +21,7 @@ export function CartDrawer() {
 
       {/* Drawer */}
       <aside
+        inert={!isOpen}
         className={`fixed top-0 right-0 h-dvh w-full sm:max-w-sm bg-white z-50 flex flex-col transition-transform duration-300 ease-in-out ${
           isOpen ? 'translate-x-0 shadow-2xl' : 'translate-x-full'
         }`}
@@ -56,7 +57,8 @@ export function CartDrawer() {
             </div>
           ) : (
             items.map(item => (
-              <div key={item.cartId} className="flex gap-3 items-start">
+              <div key={item.cartId} className="space-y-3 border-b border-gray-100 pb-4 last:border-0">
+              <div className="flex gap-3 items-start">
                 <div className="relative w-16 h-16 flex-shrink-0 rounded-md overflow-hidden bg-gray-50">
                   <Image src={item.image} alt={item.name} fill className="object-cover p-1" />
                 </div>
@@ -64,7 +66,7 @@ export function CartDrawer() {
                   <p className="text-sm font-semibold text-[#1A4B75] leading-tight line-clamp-2">
                     {item.name}
                   </p>
-                  {itemOptions(item) && <p className="text-xs text-gray-500 mt-0.5">{itemOptions(item)}</p>}
+                  {item.hot && <p className="text-xs text-gray-500 mt-0.5">Hot</p>}
                   <p className="text-sm font-bold text-[#1A4B75] mt-1">
                     {itemPrice(item)}
                   </p>
@@ -97,6 +99,8 @@ export function CartDrawer() {
                     </button>
                   </div>
                 </div>
+              </div>
+              <DrinkOptions item={item} />
               </div>
             ))
           )}

@@ -5,7 +5,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Check, ChevronRight, Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import { itemPrice, useCart } from '@/contexts/cart-context';
-import { SUGAR_LEVELS, itemOptions, type Sugar } from '@/lib/sugar';
+import { DrinkOptions } from '@/components/store/drink-options';
+import { itemOptions } from '@/lib/sugar';
 import { NAME_MAX, cleanName, cleanTable } from '@/lib/table';
 
 type Placed = { number: string; table: string; name?: string; lines: string[]; paid: boolean; total: number; unpriced: string[] };
@@ -17,17 +18,24 @@ const PAYMENT = [
 
 /** Orders inside the garden: what, which table, whether it is paid, and a name if they like. Nothing else. */
 export function CheckoutFlow() {
-  const { items, total, unpriced, updateQuantity, setSugar, removeItem, clearCart, table, setTable, leaveTable } = useCart();
+  const { items, total, unpriced, updateQuantity, removeItem, clearCart, table, setTable, leaveTable } = useCart();
   const [typed, setTyped] = useState('');
   const [name, setName] = useState('');
   const [paid, setPaid] = useState(false);
   const [placed, setPlaced] = useState<Placed | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [slow, setSlow] = useState(false);
   const [error, setError] = useState('');
   const tableInput = useRef<HTMLInputElement>(null);
 
   // Without this, a phone stays scrolled down and the order number is never seen
   useEffect(() => { if (placed) window.scrollTo({ top: 0, behavior: 'instant' }); }, [placed]);
+
+  useEffect(() => {
+    if (!submitting) return;
+    const timer = setTimeout(() => setSlow(true), 5000);
+    return () => { clearTimeout(timer); setSlow(false); };
+  }, [submitting]);
 
   async function placeOrder(e: React.FormEvent) {
     e.preventDefault();
@@ -142,20 +150,7 @@ export function CheckoutFlow() {
               </div>
               <div className="min-w-28 flex-1">
                 <p className="line-clamp-2 text-sm font-semibold leading-tight text-[#1A4B75]">{item.name}</p>
-                {(item.hot || item.size) && <p className="text-xs text-gray-500">{itemOptions({ hot: item.hot, size: item.size })}</p>}
-                {item.sugar && (
-                  <label className="relative -my-0.5 inline-flex h-9 items-center text-xs text-gray-500">
-                    Sugar
-                    <select
-                      value={item.sugar}
-                      onChange={e => setSugar(item.cartId, e.target.value as Sugar)}
-                      aria-label={`Sugar for ${item.name}`}
-                      className="ml-1 cursor-pointer rounded-sm bg-transparent py-1 text-base font-semibold text-[#1A4B75] underline underline-offset-2 sm:text-xs"
-                    >
-                      {SUGAR_LEVELS.map(s => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                  </label>
-                )}
+                {item.hot && <p className="text-xs text-gray-500">Hot</p>}
                 <p className="mt-0.5 text-xs font-bold text-[#1A4B75]">{itemPrice(item)}</p>
               </div>
               <div className="ml-auto flex items-center gap-0.5 sm:gap-2">
@@ -172,6 +167,7 @@ export function CheckoutFlow() {
                   <X className="h-4 w-4" />
                 </button>
               </div>
+              <div className="basis-full empty:hidden"><DrinkOptions item={item} /></div>
             </div>
           ))}
         </div>
@@ -249,7 +245,7 @@ export function CheckoutFlow() {
         >
           {submitting ? 'Placing your order' : <>Place order <ChevronRight className="h-4 w-4" /></>}
         </button>
-        {submitting && <p role="status" className="!mt-2 text-center text-sm text-gray-500">This can take up to 30 seconds. Keep this page open.</p>}
+        {submitting && <p role="status" className="!mt-2 text-center text-sm text-gray-500">{slow ? 'Still sending. This can take up to 30 seconds, so keep this page open.' : 'Sending your order. Keep this page open.'}</p>}
       </form>
     </div>
   );
