@@ -1,37 +1,15 @@
 import * as THREE from 'three';
-import type { Gift } from '@/lib/christmas-gifts';
-import { buildGiftBox, buildOrnament, rng } from './ornaments';
+import { buildGiftBox, rng } from './ornaments';
 
 /**
- * Everything on the stage around the tree: the big box a sent tree arrives in,
- * the gift boxes friends leave, and what happens when one is opened.
+ * The big box a sent tree arrives in, and the confetti when it is opened.
  */
 
 type Hooks = {
   onUnwrapped: () => void;
-  onGiftOut: (id: string) => void;
   free: (o: THREE.Object3D) => void;
 };
 
-type Box = {
-  id: string;
-  surprise?: string;
-  root: THREE.Group;
-  body: THREE.Group;
-  lid: THREE.Group;
-  toy: THREE.Group | null;
-  size: number;
-  height: number;
-  age: number; // negative while it waits its turn to drop in
-  opened: boolean;
-  out: number; // how far the surprise is out of the box, 0 to 1
-};
-
-/** [angle, distance, size]: seven bigger boxes by the pot, thirteen small ones in front. */
-const SPOTS: [number, number, number][] = [
-  ...[-0.5, 0.5, -1, 1, 0, -1.5, 1.5].map((a): [number, number, number] => [a, 1.06, 0.42]),
-  ...[-0.25, 0.25, -0.75, 0.75, 0, -1.25, 1.25, -0.5, 0.5, -1, 1, -1.5, 1.5].map((a): [number, number, number] => [a, 1.5, 0.27]),
-];
 const SHAKE = 0.6; // seconds a box rattles before the lid goes
 const BIG = { w: 1.75, h: 1.85 };
 const CONFETTI = 260;
@@ -39,24 +17,14 @@ const COLORS = ['#a01438', '#e3bf74', '#f6efe2', '#e58d95', '#3f7d59'];
 
 /** Springy 0 to 1, overshooting a touch. */
 const spring = (t: number) => (t <= 0 ? 0 : t > 1.1 ? 1 : 1 - Math.exp(-6 * t) * Math.cos(10 * t));
-/** Falls from 1 and lands at 0 with one small bounce. */
-const drop = (t: number) => (t <= 0 ? 1 : t < 0.4 ? 1 - (t / 0.4) ** 2 : t < 0.65 ? 0.05 * Math.sin(((t - 0.4) / 0.25) * Math.PI) : 0);
-
 export class GiftStage {
   root = new THREE.Group();
   /** 0 while the tree is boxed, 1 once it stands on the stage. */
   treeScale = 1;
-  /** 0 with no gifts, 1 when the stage has widened to hold them. */
-  spread = 0;
-  focus = { zoom: 0, target: new THREE.Vector3(), size: 2 };
   wrapped = false;
 
   private big: { object: THREE.Group; lid: THREE.Group } | null = null;
   private burstAt = -1; // seconds since the big box was tapped, -1 when idle
-  private boxes = new Map<string, Box>();
-  private active: string | null = null;
-  private activeAge = 0;
-  private told = false;
   private confetti: THREE.InstancedMesh;
   private bits: { p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler; s: number; life: number }[] = [];
   private nextBit = 0;
@@ -90,7 +58,6 @@ export class GiftStage {
     this.wrapped = on;
     this.burstAt = -1;
     this.treeScale = on ? 0 : 1;
-    this.focus.zoom = 0;
     this.dropBig();
     if (on) {
       this.big = buildGiftBox(pale ? 'burgundy' : 'drops', BIG.w, BIG.h, 3);
@@ -118,96 +85,9 @@ export class GiftStage {
     this.big = null;
   }
 
-  // ─── Friends' boxes ──────────────────────────────────────────────────────
-
-  setGifts(list: Gift[], opened: Set<string>) {
-    const live = new Set(list.map((g) => g.id));
-    this.boxes.forEach((b, id) => {
-      if (live.has(id)) return;
-      this.root.remove(b.root);
-      this.hooks.free(b.root);
-      this.boxes.delete(id);
-      if (this.active === id) this.active = null;
-    });
-    let fresh = 0;
-    list.slice(0, SPOTS.length).forEach((g, i) => {
-      const old = this.boxes.get(g.id);
-      if (old) { old.surprise = g.surprise; return; }
-      const [a, r, size] = SPOTS[i];
-      const jitter = rng(i * 31 + 5);
-      const height = size * (0.8 + jitter() * 0.3);
-      const { object: body, lid } = buildGiftBox(g.box, size, height);
-      const root = new THREE.Group();
-      root.position.set(Math.sin(a) * r, 0, Math.cos(a) * r);
-      root.rotation.y = a * 0.55 + (jitter() - 0.5) * 0.5;
-      root.add(body);
-      root.visible = false; // until its turn to drop in
-      this.root.add(root);
-      const box: Box = {
-        id: g.id, surprise: g.surprise, root, body, lid, toy: null, size, height,
-        age: this.reducedMotion ? 9 : -0.15 - fresh++ * 0.12, opened: false, out: 0,
-      };
-      this.boxes.set(g.id, box);
-      if (opened.has(g.id) && g.surprise) this.reveal(box);
-    });
-  }
-
-  /** Lid off, surprise sitting in the box. */
-  private reveal(b: Box) {
-    b.opened = true;
-    b.lid.visible = false;
-    if (b.toy) return;
-    const { object, centre } = buildOrnament(b.surprise ?? 'white-bear');
-    object.position.y = -centre;
-    b.toy = new THREE.Group();
-    b.toy.add(object);
-    b.root.add(b.toy);
-    this.poseToy(b, 0);
-  }
-
-  private poseToy(b: Box, turn: number) {
-    if (!b.toy) return;
-    const k = b.out;
-    b.toy.scale.setScalar(Math.max(0.001, THREE.MathUtils.lerp(b.size * 1.35, 0.85, k)));
-    b.toy.position.y = THREE.MathUtils.lerp(b.height * 1.02, b.height + 0.42, k);
-    // Out of the box it faces the person, whichever way the box is turned
-    b.toy.rotation.y = -b.root.rotation.y * k + turn;
-  }
-
-  open(id: string) {
-    const b = this.boxes.get(id);
-    if (!b || this.wrapped || this.active === id) return;
-    this.active = id;
-    this.told = false;
-    // Already opened once: skip the rattle, just bring the surprise back out
-    this.activeAge = b.opened ? SHAKE : 0;
-    b.age = Math.max(b.age, 1);
-    this.focus.target.set(b.root.position.x, b.height + 0.28, b.root.position.z);
-    this.focus.size = 1.75;
-    if (this.reducedMotion) {
-      this.reveal(b);
-      b.out = 1;
-      this.poseToy(b, 0);
-      this.focus.zoom = 1;
-      this.told = true;
-      this.hooks.onGiftOut(id);
-    }
-  }
-
-  close() { this.active = null; }
-
-  pick(ray: THREE.Raycaster): string | null {
-    if (this.big && this.wrapped) return ray.intersectObject(this.big.object, true).length ? 'big' : null;
-    if (this.active) return null;
-    let best: string | null = null;
-    let bestDist = Infinity;
-    const c = new THREE.Vector3();
-    this.boxes.forEach((b) => {
-      c.copy(b.root.position).setY(b.height * (b.opened ? 0.9 : 0.6));
-      const miss = ray.ray.distanceToPoint(c) / Math.max(0.3, b.size * 0.75);
-      if (miss < 1 && miss < bestDist) { bestDist = miss; best = b.id; }
-    });
-    return best;
+  /** Is the pointer on the box? */
+  pick(ray: THREE.Raycaster): boolean {
+    return !!this.big && this.wrapped && ray.intersectObject(this.big.object, true).length > 0;
   }
 
   // ─── Surprise ────────────────────────────────────────────────────────────
@@ -272,8 +152,6 @@ export class GiftStage {
   }
 
   tick(dt: number, time: number) {
-    const ease = 1 - Math.exp(-dt * 6);
-
     if (this.big) {
       const { object, lid } = this.big;
       const home = lid.userData.home ??= lid.position.y;
@@ -299,8 +177,6 @@ export class GiftStage {
             object.scale.setScalar(1);
             // The lid flies on its own while the box folds away beneath it
             this.root.attach(lid);
-            let i = 0;
-            this.boxes.forEach((b) => { b.age = -1.1 - i++ * 0.12; });
             this.hooks.onUnwrapped();
           }
           const p = t - SHAKE;
@@ -314,54 +190,6 @@ export class GiftStage {
       }
     }
 
-    const wide = this.boxes.size && !this.wrapped ? 1 : 0;
-    this.spread += (wide - this.spread) * (this.reducedMotion ? 1 : ease * 0.6);
-
-    this.boxes.forEach((b) => {
-      b.age += dt;
-      b.root.visible = !this.wrapped && b.age > 0;
-      b.root.position.y = drop(b.age) * 4.8;
-      const active = this.active === b.id;
-      if (active && !this.reducedMotion) {
-        const before = this.activeAge;
-        this.activeAge += dt;
-        const t = this.activeAge;
-        if (t < SHAKE) {
-          const k = t / SHAKE;
-          b.body.rotation.z = Math.sin(t * 50) * 0.09 * k;
-          b.body.scale.set(1 + 0.1 * k, 1 - 0.14 * k, 1 + 0.1 * k);
-        } else {
-          const p = t - SHAKE;
-          if (before < SHAKE) {
-            const top = b.root.position.clone().setY(b.height);
-            this.reveal(b);
-            this.burst(top, 90, 2.3);
-          }
-          b.body.rotation.z = 0;
-          b.body.scale.setScalar(1 + 0.12 * Math.exp(-p * 6) * Math.cos(p * 22));
-          b.out = spring(p * 1.1);
-          this.poseToy(b, (1 - Math.min(1, p / 0.9)) ** 2 * -Math.PI * 2 + Math.sin(time * 1.7) * 0.14);
-          if (b.toy) b.toy.position.y += Math.sin(time * 2.3) * 0.02;
-          if (!this.told && p > 0.85) { this.told = true; this.hooks.onGiftOut(b.id); }
-        }
-      } else if (!active && b.out > 0) {
-        b.out = b.out < 0.005 || this.reducedMotion ? 0 : b.out * (1 - ease);
-        this.poseToy(b, 0);
-      }
-      // The lid keeps flying even if the note is closed early
-      if (b.opened && b.lid.userData.home !== undefined) {
-        const age = (b.lid.userData.age += dt);
-        this.throwLid(b.lid, b.lid.userData.home, age, b.size * 1.6);
-        if (age > 1) delete b.lid.userData.home;
-      } else if (active && !b.opened) {
-        b.lid.userData.home ??= b.lid.position.y;
-        b.lid.userData.age = 0;
-      }
-    });
-
-    const want = this.active ? 1 : 0;
-    this.focus.zoom += (want - this.focus.zoom) * (this.reducedMotion ? 1 : ease * 0.75);
-    if (!want && this.focus.zoom < 0.002) this.focus.zoom = 0;
     this.tickConfetti(dt, time);
   }
 }

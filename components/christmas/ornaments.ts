@@ -972,7 +972,7 @@ export function buildPostcard(to: string, wish: string, gems: boolean) {
 
 // ─── Gift boxes ────────────────────────────────────────────────────────────
 
-/** Papers for the gift boxes. `print` draws one repeat of the pattern, 256 px square. */
+/** Papers for the gift box. `print` draws one repeat of the pattern, 256 px square. */
 const PAPERS: Record<string, { ground: string; ribbon: () => THREE.Material; print?: (c: CanvasRenderingContext2D) => void }> = {
   drops: {
     ground: '#f6efe2',
@@ -993,17 +993,6 @@ const PAPERS: Record<string, { ground: string; ribbon: () => THREE.Material; pri
     ground: C.burgundy,
     ribbon: () => once('goldribbon', () => new THREE.MeshStandardMaterial({ color: '#e3bf74', metalness: 0.45, roughness: 0.38, side: THREE.DoubleSide })),
   },
-  pine: {
-    ground: '#234f39',
-    ribbon: () => once('ivoryribbon', () => new THREE.MeshStandardMaterial({ color: '#faf4e8', roughness: 0.6, side: THREE.DoubleSide })),
-    print: (c) => {
-      c.fillStyle = '#eef4ee';
-      for (const [x, y, r] of [[40, 48, 9], [150, 30, 5], [210, 110, 10], [96, 130, 6], [30, 200, 5], [160, 214, 9]]) {
-        c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
-      }
-    },
-  },
-  kraft: { ground: '#b98a58', ribbon: gingham },
 };
 
 export type GiftBox = { object: THREE.Group; lid: THREE.Group };

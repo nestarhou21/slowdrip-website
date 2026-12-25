@@ -9,11 +9,14 @@ export interface CartItem {
   name: string;
   /** Not set for things without a cup size, such as s'mores. */
   size?: 'M' | 'L';
+  /** 0 when staff give the price at the counter. */
   price: number;
   image: string;
   quantity: number;
-  notDrink?: boolean;
 }
+
+export const itemPrice = (i: Pick<CartItem, 'price' | 'quantity'>) =>
+  i.price ? `$${(i.price * i.quantity).toFixed(2)}` : 'Price at the counter';
 
 interface CartContextValue {
   items: CartItem[];
@@ -22,12 +25,15 @@ interface CartContextValue {
   updateQuantity: (cartId: string, quantity: number) => void;
   clearCart: () => void;
   total: number;
+  /** Names of things in the cart whose price is not in the total. */
+  unpriced: string[];
   count: number;
   isOpen: boolean;
   openCart: () => void;
   closeCart: () => void;
-  /** Set when the customer scanned the QR code on a table. */
+  /** From the QR code on a table, or the last table they ordered to. */
   table: string | null;
+  setTable: (table: string) => void;
   leaveTable: () => void;
 }
 
@@ -36,7 +42,7 @@ const CartContext = createContext<CartContextValue | null>(null);
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
-  const [table, setTable] = useState<string | null>(null);
+  const [table, setTableState] = useState<string | null>(null);
 
   // Kept for this browser tab only, so tomorrow's order from home is not sent
   // to today's table.
@@ -44,14 +50,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
     try {
       const scanned = cleanTable(new URLSearchParams(window.location.search).get('table'));
       if (scanned) sessionStorage.setItem(TABLE_KEY, scanned);
-      setTable(scanned ?? cleanTable(sessionStorage.getItem(TABLE_KEY)));
+      setTableState(scanned ?? cleanTable(sessionStorage.getItem(TABLE_KEY)));
     } catch {
-      setTable(cleanTable(new URLSearchParams(window.location.search).get('table')));
+      setTableState(cleanTable(new URLSearchParams(window.location.search).get('table')));
     }
   }, []);
 
+  const setTable = useCallback((t: string) => {
+    setTableState(t);
+    try { sessionStorage.setItem(TABLE_KEY, t); } catch { /* storage is blocked */ }
+  }, []);
+
   const leaveTable = useCallback(() => {
-    setTable(null);
+    setTableState(null);
     try { sessionStorage.removeItem(TABLE_KEY); } catch { /* storage is blocked */ }
     // Otherwise a refresh would read the table from the address again
     const url = new URL(window.location.href);
@@ -90,15 +101,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const clearCart = useCallback(() => setItems([]), []);
 
   const total = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const unpriced = items.filter(i => !i.price).map(i => i.name);
   const count = items.reduce((sum, i) => sum + i.quantity, 0);
 
   return (
     <CartContext.Provider value={{
       items, addItem, removeItem, updateQuantity, clearCart,
-      total, count, isOpen,
+      total, unpriced, count, isOpen,
       openCart: () => setIsOpen(true),
       closeCart: () => setIsOpen(false),
-      table, leaveTable,
+      table, setTable, leaveTable,
     }}>
       {children}
     </CartContext.Provider>

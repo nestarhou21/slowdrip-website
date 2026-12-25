@@ -50,7 +50,6 @@ export async function getMenuItems(): Promise<MenuItem[]> {
         description: p.description ?? '',
         category: p.category,
         noSize: p.variants.length === 0,
-        notDrink: p.type !== 'drink',
       };
     });
 

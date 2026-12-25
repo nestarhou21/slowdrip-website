@@ -20,13 +20,7 @@ export interface Order {
   status: OrderStatus;
   total: number;
   createdAt: Date;
-  customerName?: string;
-  phone?: string;
-  table?: string;
-  pickupType?: 'dine-in' | 'takeaway' | 'delivery';
-  address?: string;
-  telegram?: string;
-  sweetness?: string;
-  notes?: string;
-  telegramChatId?: string;
+  table: string;
+  /** What the customer told us. Staff still check it. */
+  paid: boolean;
 }

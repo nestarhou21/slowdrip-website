@@ -342,3 +342,15 @@ export function decodeTree(code: string): TreeState | null {
     return null;
   }
 }
+
+const SEEN = 'slowdrip-christmas-opened';
+/** Trees already unwrapped on this phone, so they do not arrive wrapped twice. */
+export function readSeen(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(SEEN) ?? '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch { return []; }
+}
+export function markSeen(id: string) {
+  try { localStorage.setItem(SEEN, JSON.stringify([...new Set([...readSeen(), id])].slice(-60))); } catch { /* storage blocked */ }
+}

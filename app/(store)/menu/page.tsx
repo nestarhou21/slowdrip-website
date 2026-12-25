@@ -3,7 +3,7 @@ import { getMenuItems } from '@/lib/menu-api';
 
 export const metadata = {
   title: 'Menu · Slow Drip Cafe & Eatery',
-  description: 'Browse our full menu of coffees, matchas, teas and more. Order online for pickup or at the counter.',
+  description: 'Browse our full menu of coffees, matchas, teas and more. Order from your table and we bring it to you.',
 };
 
 export default async function MenuPage() {

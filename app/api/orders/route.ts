@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { notifyNewOrder } from '@/lib/telegram';
 import { cleanTable } from '@/lib/table';
-import type { Order } from '@/types/order';
+import type { Order, OrderItem } from '@/types/order';
 
 const POS_API_URL = process.env.POS_API_URL ?? 'http://localhost:8000/api';
 
@@ -35,32 +35,19 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { items, customerName, phone, pickupType, address, telegram, sweetness, notes, total, orderId } = body;
+    const table = cleanTable(body.table);
+    if (!table) return NextResponse.json({ error: 'Add your table number.' }, { status: 400 });
 
-    // Someone at a table can be found without a phone number
-    const table = pickupType === 'dine-in' ? cleanTable(body.table) : null;
-
-    if (!items?.length || (!phone && !table) || !total) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    const items: OrderItem[] = Array.isArray(body.items) ? body.items : [];
+    if (!items.length || !items.every((i) => i?.name && Number(i.price) >= 0 && Number(i.quantity) >= 1)) {
+      return NextResponse.json({ error: 'Your order is empty. Add something from the menu.' }, { status: 400 });
     }
+    const total = items.reduce((sum, i) => sum + Number(i.price) * Number(i.quantity), 0);
+    const paid = body.paid === true;
 
-    const isDelivery = pickupType === 'delivery';
-    if (isDelivery && !address?.trim()) {
-      return NextResponse.json({ error: 'A delivery address is required' }, { status: 400 });
-    }
-
-    // Forward to the Slow Drip POS backend so the order shows up
-    // in the admin portal as a new online order.
-    const posNotes = [
-      table ? `TABLE ${table}` : null,
-      sweetness ? `Sweetness: ${sweetness}` : null,
-      isDelivery ? `DELIVERY to: ${address.trim()}` : null,
-      isDelivery && telegram?.trim() ? `Telegram: ${telegram.trim()}` : null,
-      notes || null,
-      orderId ? `Web ref: ${orderId}` : null,
-    ]
-      .filter(Boolean)
-      .join(' | ');
+    // Forward to the Slow Drip POS backend so the order shows up in the admin
+    // portal. It stays unpaid there: a customer's word does not settle the till.
+    const posNotes = `TABLE ${table} | ${paid ? 'CUSTOMER SAYS PAID, PLEASE CHECK' : 'NOT PAID YET'}`;
 
     let posOrder: { id: string; order_number: string } | null = null;
     try {
@@ -69,18 +56,15 @@ export async function POST(req: NextRequest) {
         signal: AbortSignal.timeout(POS_TIMEOUT_MS),
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
-          customer_name: customerName || null,
-          customer_phone: phone || null,
           table,
-          order_type: isDelivery ? 'delivery' : pickupType === 'takeaway' ? 'takeaway' : 'dine_in',
-          delivery_address: isDelivery ? address.trim() : null,
-          notes: posNotes || null,
-          items: items.map((i: { name: string; size?: string; price: number; quantity: number }) => ({
+          order_type: 'dine_in',
+          notes: posNotes,
+          items: items.map((i) => ({
             name: i.name,
             size: i.size ?? null,
             quantity: i.quantity,
             unit_price: i.price,
-            customisation: null,
+            customisation: Number(i.price) ? null : 'ADD PRICE AT COUNTER',
           })),
         }),
       });
@@ -105,19 +89,13 @@ export async function POST(req: NextRequest) {
     }
 
     const order: Order = {
-      id: posOrder?.order_number ?? orderId ?? `SD${Date.now().toString(36).toUpperCase()}`,
+      id: posOrder?.order_number ?? `SD${Date.now().toString(36).toUpperCase()}`,
       items,
       status: 'pending',
       total,
       createdAt: new Date(),
-      customerName,
-      phone,
-      table: table ?? undefined,
-      pickupType,
-      address: isDelivery ? address.trim() : undefined,
-      telegram: isDelivery ? telegram?.trim() || undefined : undefined,
-      sweetness,
-      notes,
+      table,
+      paid,
     };
 
     // Send the Telegram notification AFTER the response is returned, so it

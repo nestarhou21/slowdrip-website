@@ -4,7 +4,7 @@ export type MenuCategory = string;
 export interface MenuItem {
   id: number;
   name: string;
-  /** Empty when it only comes in L. With no priceL either, it is shown but cannot be ordered. */
+  /** Empty when it only comes in L. With no priceL either, staff give the price at the counter. */
   priceM: string;
   priceL?: string;
   image: string;
@@ -12,6 +12,4 @@ export interface MenuItem {
   category: MenuCategory;
   /** Sold as one thing, with no cup size. */
   noSize?: boolean;
-  /** Food or an activity, so no sweetness level. */
-  notDrink?: boolean;
 }

@@ -3,10 +3,10 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { X, Minus, Plus, ShoppingBag } from 'lucide-react';
-import { useCart } from '@/contexts/cart-context';
+import { itemPrice, useCart } from '@/contexts/cart-context';
 
 export function CartDrawer() {
-  const { items, isOpen, closeCart, removeItem, updateQuantity, total, count, table } = useCart();
+  const { items, isOpen, closeCart, removeItem, updateQuantity, total, unpriced, count, table } = useCart();
 
   return (
     <>
@@ -65,7 +65,7 @@ export function CartDrawer() {
                   </p>
                   {item.size && <p className="text-xs text-gray-500 mt-0.5">Size {item.size}</p>}
                   <p className="text-sm font-bold text-[#1A4B75] mt-1">
-                    ${(item.price * item.quantity).toFixed(2)}
+                    {itemPrice(item)}
                   </p>
                 </div>
                 <div className="flex flex-col items-end gap-1">
@@ -108,6 +108,9 @@ export function CartDrawer() {
               <span className="text-sm font-medium text-gray-500">Total</span>
               <span className="text-base font-bold text-[#1A4B75]">${total.toFixed(2)}</span>
             </div>
+            {unpriced.length > 0 && (
+              <p className="!mt-1 text-xs text-gray-500">{unpriced.join(' and ')}: price at the counter.</p>
+            )}
             <Link
               href="/checkout"
               onClick={closeCart}

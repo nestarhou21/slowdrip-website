@@ -17,7 +17,8 @@ function MenuCard({ item }: { item: MenuItem }) {
   const onlyL = !item.priceM && !!item.priceL;
   const [size, setSize] = useState<'M' | 'L'>(onlyL ? 'L' : 'M');
 
-  const price = size === 'L' && item.priceL ? parsePrice(item.priceL) : parsePrice(item.priceM);
+  const shown = size === 'L' && item.priceL ? item.priceL : item.priceM;
+  const price = shown ? parsePrice(shown) : 0;
 
   const christmas = isChristmas(item.category);
   const isTree = christmas && /tree/i.test(item.name);
@@ -31,7 +32,6 @@ function MenuCard({ item }: { item: MenuItem }) {
       size: item.noSize ? undefined : size,
       price,
       image: item.image,
-      notDrink: item.notDrink,
     });
   }
 
@@ -94,7 +94,7 @@ function MenuCard({ item }: { item: MenuItem }) {
             </button>
           </div>
         ) : (
-          <p className="text-xs font-bold text-white">{onlyL ? `Size L ${item.priceL}` : item.priceM || 'Price coming soon'}</p>
+          <p className="text-xs font-bold text-white">{onlyL ? `Size L ${item.priceL}` : item.priceM || 'Price at the counter'}</p>
         )}
 
         {isTree && (
@@ -104,13 +104,13 @@ function MenuCard({ item }: { item: MenuItem }) {
         )}
 
         {/* Add to cart */}
-        {(item.priceM || onlyL) && <button
+        <button
           onClick={handleAdd}
           className="flex items-center justify-center gap-1 w-full min-h-11 sm:min-h-0 py-2.5 bg-white/15 hover:bg-white hover:text-[#1A4B75] text-white text-[11px] font-bold uppercase tracking-wider rounded-sm transition-all duration-200"
         >
           <Plus className="w-3 h-3" />
           Add to Cart
-        </button>}
+        </button>
       </div>
     </div>
   );

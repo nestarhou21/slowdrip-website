@@ -19,27 +19,20 @@ export async function notifyNewOrder(order: Order) {
   if (!chatId) return;
 
   const lines = order.items.map(
-    (i) => `  • ${esc(i.name)}${i.size ? ` (${i.size})` : ''} ×${i.quantity} — $${(i.price * i.quantity).toFixed(2)}`
+    (i) => `  • ${esc(i.name)}${i.size ? ` (${i.size})` : ''} ×${i.quantity} — ${i.price ? `$${(i.price * i.quantity).toFixed(2)}` : 'ADD PRICE AT COUNTER'}`
   );
 
   const message = [
     `🛎 <b>New Order #${order.id}</b>`,
     '',
-    order.table ? `🪑 <b>TABLE ${esc(order.table)}</b>` : '',
-    `<b>Customer:</b> ${esc(order.customerName || 'No name given')}`,
-    order.phone ? `<b>Phone:</b> ${esc(order.phone)}` : '',
-    `<b>Type:</b> ${order.pickupType === 'dine-in' ? 'Dine-in' : order.pickupType === 'delivery' ? '🛵 DELIVERY' : 'Takeaway'}`,
-    order.address ? `<b>Deliver to:</b> ${esc(order.address)}` : '',
-    order.telegram ? `<b>Telegram:</b> ${esc(order.telegram)}` : '',
-    order.sweetness ? `<b>Sweetness:</b> ${esc(order.sweetness)}` : '',
+    `🪑 <b>TABLE ${esc(order.table)}</b>`,
+    order.paid ? '✅ <b>Customer says PAID</b> (please check)' : '💵 <b>NOT PAID YET</b>',
     '',
     '<b>Items:</b>',
     ...lines,
     '',
-    `<b>Total: $${order.total.toFixed(2)}</b>`,
-    order.notes ? `\n<b>Notes:</b> ${esc(order.notes)}` : '',
+    `<b>Total: $${order.total.toFixed(2)}</b>${order.items.some((i) => !i.price) ? ' + items with no price' : ''}`,
   ]
-    .filter((l) => l !== undefined && l !== null)
     .join('\n');
 
   return sendMessage(chatId, message);
