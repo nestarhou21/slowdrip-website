@@ -51,6 +51,7 @@ export async function getMenuItems(): Promise<MenuItem[]> {
         category: p.category,
         noSize: p.variants.length === 0,
         drink: p.type === 'drink',
+        hot: /\bhot\b/i.test(p.category),
       };
     });
 

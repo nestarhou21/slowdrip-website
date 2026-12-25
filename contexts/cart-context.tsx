@@ -12,6 +12,7 @@ export interface CartItem {
   size?: 'M' | 'L';
   /** Drinks only. */
   sugar?: Sugar;
+  hot?: boolean;
   /** 0 when staff give the price at the counter. */
   price: number;
   image: string;

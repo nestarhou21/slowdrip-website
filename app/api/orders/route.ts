@@ -67,8 +67,9 @@ export async function POST(req: NextRequest) {
             size: i.size ?? null,
             quantity: i.quantity,
             unit_price: i.price,
-            // "Sugar: 50%" is how the till writes it, and what its cup labels read
-            customisation: [i.sugar && `Sugar: ${i.sugar}`, !Number(i.price) && 'ADD PRICE AT COUNTER'].filter(Boolean).join(' | ') || null,
+            // Written the way the till does, which is what its cup labels read.
+            // A label shows "Hot" in place of a size, so a hot drink with a size says it in a note.
+            customisation: [i.hot && (i.size ? 'HOT' : 'Ice: Hot Drink'), i.sugar && `Sugar: ${i.sugar}`, !Number(i.price) && 'ADD PRICE AT COUNTER'].filter(Boolean).join(' | ') || null,
           })),
         }),
       });

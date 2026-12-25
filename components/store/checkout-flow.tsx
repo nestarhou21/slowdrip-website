@@ -45,7 +45,7 @@ export function CheckoutFlow() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          items: items.map(({ menuItemId, name, size, sugar, price, quantity }) => ({ menuItemId, name, size, sugar, price, quantity })),
+          items: items.map(({ menuItemId, name, size, sugar, hot, price, quantity }) => ({ menuItemId, name, size, sugar, hot, price, quantity })),
           table: at,
           name,
           paid,
@@ -142,7 +142,7 @@ export function CheckoutFlow() {
               </div>
               <div className="min-w-28 flex-1">
                 <p className="line-clamp-2 text-sm font-semibold leading-tight text-[#1A4B75]">{item.name}</p>
-                {item.size && <p className="text-xs text-gray-500">Size {item.size}</p>}
+                {(item.hot || item.size) && <p className="text-xs text-gray-500">{itemOptions({ hot: item.hot, size: item.size })}</p>}
                 {item.sugar && (
                   <label className="relative -my-0.5 inline-flex h-9 items-center text-xs text-gray-500">
                     Sugar

@@ -14,6 +14,7 @@ export interface OrderItem {
   size?: 'M' | 'L';
   /** Drinks only. */
   sugar?: Sugar;
+  hot?: boolean;
   price: number;
   quantity: number;
 }

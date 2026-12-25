@@ -33,6 +33,7 @@ function MenuCard({ item }: { item: MenuItem }) {
       name: item.name,
       size: item.noSize ? undefined : size,
       sugar: item.drink ? sugar : undefined,
+      hot: item.hot,
       price,
       image: item.image,
     });

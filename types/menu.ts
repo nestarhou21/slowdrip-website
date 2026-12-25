@@ -14,4 +14,6 @@ export interface MenuItem {
   noSize?: boolean;
   /** Drinks also ask for a sugar level. */
   drink?: boolean;
+  /** From the hot drinks list. Some share a name with an iced drink. */
+  hot?: boolean;
 }
