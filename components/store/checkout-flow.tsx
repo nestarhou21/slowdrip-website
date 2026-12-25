@@ -5,19 +5,21 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Check, ChevronRight, Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import { itemPrice, useCart } from '@/contexts/cart-context';
-import { cleanTable } from '@/lib/table';
+import { SUGAR_LEVELS, itemOptions, type Sugar } from '@/lib/sugar';
+import { NAME_MAX, cleanName, cleanTable } from '@/lib/table';
 
-type Placed = { number: string; table: string; paid: boolean; total: number; unpriced: string[] };
+type Placed = { number: string; table: string; name?: string; lines: string[]; paid: boolean; total: number; unpriced: string[] };
 
 const PAYMENT = [
   { paid: false, title: 'Not paid yet', text: 'Pay at the counter' },
   { paid: true, title: 'Already paid', text: 'Our team will check' },
 ];
 
-/** Orders inside the garden: what, which table, and whether it is paid. Nothing else. */
+/** Orders inside the garden: what, which table, whether it is paid, and a name if they like. Nothing else. */
 export function CheckoutFlow() {
-  const { items, total, unpriced, updateQuantity, removeItem, clearCart, table, setTable, leaveTable } = useCart();
+  const { items, total, unpriced, updateQuantity, setSugar, removeItem, clearCart, table, setTable, leaveTable } = useCart();
   const [typed, setTyped] = useState('');
+  const [name, setName] = useState('');
   const [paid, setPaid] = useState(false);
   const [placed, setPlaced] = useState<Placed | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -43,14 +45,18 @@ export function CheckoutFlow() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          items: items.map(({ menuItemId, name, size, price, quantity }) => ({ menuItemId, name, size, price, quantity })),
+          items: items.map(({ menuItemId, name, size, sugar, price, quantity }) => ({ menuItemId, name, size, sugar, price, quantity })),
           table: at,
+          name,
           paid,
         }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.orderId) throw new Error(data?.error);
-      setPlaced({ number: data.orderId, table: at, paid, total, unpriced });
+      setPlaced({
+        number: data.orderId, table: at, name: cleanName(name), paid, total, unpriced,
+        lines: items.map(i => `${i.quantity} × ${i.name}${itemOptions(i) ? ` (${itemOptions(i)})` : ''}`),
+      });
       setTable(at);
       clearCart();
     } catch (err) {
@@ -71,19 +77,27 @@ export function CheckoutFlow() {
           <div>
             <h1 className="text-2xl font-bold text-[#1A4B75]">Order placed</h1>
             <p className="mt-2 text-sm leading-relaxed text-gray-600">
-              Stay in your seat. We&apos;ll bring it to table {placed.table}.
+              {placed.name ? `Thank you, ${placed.name}. ` : ''}Stay in your seat. We&apos;ll bring it to table {placed.table}.
             </p>
           </div>
+          <div className="w-full rounded-sm bg-[#1A4B75] px-4 py-5 text-white">
+            <p className="text-sm">Your order number</p>
+            <p className="mt-1 text-3xl font-bold tracking-wide">{placed.number}</p>
+          </div>
           <dl className="w-full space-y-3 rounded-sm border border-gray-100 bg-white p-5 text-sm">
+            <div className="space-y-1 border-b border-gray-100 pb-3 text-left">
+              <dt className="sr-only">Items</dt>
+              {placed.lines.map((l, n) => <dd key={n} className="font-semibold text-[#1A4B75]">{l}</dd>)}
+            </div>
             {[
-              ['Order number', placed.number],
+              ...(placed.name ? [['Name', placed.name]] : []),
               ['Table', placed.table],
               ['Payment', placed.paid ? 'Paid, our team will check' : 'Not paid yet'],
               ['Total', `$${placed.total.toFixed(2)}`],
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4">
                 <dt className="text-gray-500">{k}</dt>
-                <dd className="text-right font-semibold text-[#1A4B75]">{v}</dd>
+                <dd className="min-w-0 break-words text-right font-semibold text-[#1A4B75]">{v}</dd>
               </div>
             ))}
             {placed.unpriced.length > 0 && (
@@ -129,6 +143,19 @@ export function CheckoutFlow() {
               <div className="min-w-28 flex-1">
                 <p className="line-clamp-2 text-sm font-semibold leading-tight text-[#1A4B75]">{item.name}</p>
                 {item.size && <p className="text-xs text-gray-500">Size {item.size}</p>}
+                {item.sugar && (
+                  <label className="relative -my-0.5 inline-flex h-9 items-center text-xs text-gray-500">
+                    Sugar
+                    <select
+                      value={item.sugar}
+                      onChange={e => setSugar(item.cartId, e.target.value as Sugar)}
+                      aria-label={`Sugar for ${item.name}`}
+                      className="ml-1 cursor-pointer rounded-sm bg-transparent py-1 text-base font-semibold text-[#1A4B75] underline underline-offset-2 sm:text-xs"
+                    >
+                      {SUGAR_LEVELS.map(s => <option key={s} value={s}>{s}</option>)}
+                    </select>
+                  </label>
+                )}
                 <p className="mt-0.5 text-xs font-bold text-[#1A4B75]">{itemPrice(item)}</p>
               </div>
               <div className="ml-auto flex items-center gap-0.5 sm:gap-2">
@@ -174,6 +201,18 @@ export function CheckoutFlow() {
               <p id="table-hint" className="mt-1.5 text-xs text-gray-500">It&apos;s on the card on your table.</p>
             </div>
           )}
+
+          <div>
+            <label htmlFor="name" className="text-sm font-bold text-[#1A4B75]">Your name <span className="font-normal text-gray-500">(optional)</span></label>
+            <input
+              id="name"
+              value={name}
+              onChange={e => setName(e.target.value)}
+              maxLength={NAME_MAX}
+              autoComplete="given-name"
+              className="mt-2 block w-full rounded-sm border border-gray-300 px-4 py-3 text-base text-[#1A4B75] focus:border-[#1A4B75] focus:outline-none focus:ring-1 focus:ring-[#1A4B75]"
+            />
+          </div>
 
           <fieldset>
             <legend className="text-sm font-bold text-[#1A4B75]">Payment</legend>

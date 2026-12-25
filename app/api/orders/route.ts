@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { notifyNewOrder } from '@/lib/telegram';
-import { cleanTable } from '@/lib/table';
+import { cleanName, cleanTable } from '@/lib/table';
+import { isSugar } from '@/lib/sugar';
 import type { Order, OrderItem } from '@/types/order';
 
 const POS_API_URL = process.env.POS_API_URL ?? 'http://localhost:8000/api';
@@ -38,8 +39,9 @@ export async function POST(req: NextRequest) {
     const table = cleanTable(body.table);
     if (!table) return NextResponse.json({ error: 'Add your table number.' }, { status: 400 });
 
+    const name = cleanName(body.name);
     const items: OrderItem[] = Array.isArray(body.items) ? body.items : [];
-    if (!items.length || !items.every((i) => i?.name && Number(i.price) >= 0 && Number(i.quantity) >= 1)) {
+    if (!items.length || !items.every((i) => i?.name && Number(i.price) >= 0 && Number(i.quantity) >= 1 && (i.sugar == null || isSugar(i.sugar)))) {
       return NextResponse.json({ error: 'Your order is empty. Add something from the menu.' }, { status: 400 });
     }
     const total = items.reduce((sum, i) => sum + Number(i.price) * Number(i.quantity), 0);
@@ -57,6 +59,7 @@ export async function POST(req: NextRequest) {
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
           table,
+          customer_name: name ?? null,
           order_type: 'dine_in',
           notes: posNotes,
           items: items.map((i) => ({
@@ -64,7 +67,8 @@ export async function POST(req: NextRequest) {
             size: i.size ?? null,
             quantity: i.quantity,
             unit_price: i.price,
-            customisation: Number(i.price) ? null : 'ADD PRICE AT COUNTER',
+            // "Sugar: 50%" is how the till writes it, and what its cup labels read
+            customisation: [i.sugar && `Sugar: ${i.sugar}`, !Number(i.price) && 'ADD PRICE AT COUNTER'].filter(Boolean).join(' | ') || null,
           })),
         }),
       });
@@ -95,6 +99,7 @@ export async function POST(req: NextRequest) {
       total,
       createdAt: new Date(),
       table,
+      name,
       paid,
     };
 

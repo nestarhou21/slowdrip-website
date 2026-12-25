@@ -12,4 +12,6 @@ export interface MenuItem {
   category: MenuCategory;
   /** Sold as one thing, with no cup size. */
   noSize?: boolean;
+  /** Drinks also ask for a sugar level. */
+  drink?: boolean;
 }

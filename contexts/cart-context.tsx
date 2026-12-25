@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
+import type { Sugar } from '@/lib/sugar';
 import { TABLE_KEY, cleanTable } from '@/lib/table';
 
 export interface CartItem {
@@ -9,6 +10,8 @@ export interface CartItem {
   name: string;
   /** Not set for things without a cup size, such as s'mores. */
   size?: 'M' | 'L';
+  /** Drinks only. */
+  sugar?: Sugar;
   /** 0 when staff give the price at the counter. */
   price: number;
   image: string;
@@ -23,6 +26,7 @@ interface CartContextValue {
   addItem: (item: Omit<CartItem, 'cartId' | 'quantity'>) => void;
   removeItem: (cartId: string) => void;
   updateQuantity: (cartId: string, quantity: number) => void;
+  setSugar: (cartId: string, sugar: Sugar) => void;
   clearCart: () => void;
   total: number;
   /** Names of things in the cart whose price is not in the total. */
@@ -75,12 +79,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const addItem = useCallback((item: Omit<CartItem, 'cartId' | 'quantity'>) => {
     setItems(prev => {
       const idx = prev.findIndex(
-        i => i.menuItemId === item.menuItemId && i.size === item.size
+        i => i.menuItemId === item.menuItemId && i.size === item.size && i.sugar === item.sugar
       );
       if (idx >= 0) {
         return prev.map((i, n) => n === idx ? { ...i, quantity: i.quantity + 1 } : i);
       }
-      return [...prev, { ...item, cartId: `${item.menuItemId}-${item.size ?? 'one'}-${Date.now()}`, quantity: 1 }];
+      return [...prev, { ...item, cartId: `${item.menuItemId}-${item.size ?? 'one'}-${item.sugar ?? ''}-${Date.now()}`, quantity: 1 }];
     });
     // Phones get the bar at the bottom instead (see cart-bar.tsx)
     if (window.matchMedia('(min-width: 640px)').matches) setIsOpen(true);
@@ -98,6 +102,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const setSugar = useCallback((cartId: string, sugar: Sugar) => {
+    setItems(prev => prev.map(i => i.cartId === cartId ? { ...i, sugar } : i));
+  }, []);
+
   const clearCart = useCallback(() => setItems([]), []);
 
   const total = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
@@ -106,7 +114,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   return (
     <CartContext.Provider value={{
-      items, addItem, removeItem, updateQuantity, clearCart,
+      items, addItem, removeItem, updateQuantity, setSugar, clearCart,
       total, unpriced, count, isOpen,
       openCart: () => setIsOpen(true),
       closeCart: () => setIsOpen(false),

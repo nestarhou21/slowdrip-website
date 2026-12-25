@@ -2,7 +2,7 @@ import type { MenuItem } from '@/types/menu';
 import { menuItems as staticMenu } from './menu-data';
 import { christmasMenu, isChristmas } from './christmas-menu';
 
-const fallbackMenu = [...christmasMenu, ...staticMenu];
+const fallbackMenu = [...christmasMenu, ...staticMenu.map((i): MenuItem => ({ ...i, drink: true }))];
 
 const POS_API_URL = process.env.POS_API_URL ?? 'http://localhost:8000/api';
 
@@ -50,6 +50,7 @@ export async function getMenuItems(): Promise<MenuItem[]> {
         description: p.description ?? '',
         category: p.category,
         noSize: p.variants.length === 0,
+        drink: p.type === 'drink',
       };
     });
 

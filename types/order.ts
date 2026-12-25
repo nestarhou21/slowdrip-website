@@ -1,3 +1,5 @@
+import type { Sugar } from '@/lib/sugar';
+
 export type OrderStatus =
   | 'pending'
   | 'confirmed'
@@ -10,6 +12,8 @@ export interface OrderItem {
   menuItemId: number;
   name: string;
   size?: 'M' | 'L';
+  /** Drinks only. */
+  sugar?: Sugar;
   price: number;
   quantity: number;
 }
@@ -21,6 +25,8 @@ export interface Order {
   total: number;
   createdAt: Date;
   table: string;
+  /** Optional, so staff can call it out. */
+  name?: string;
   /** What the customer told us. Staff still check it. */
   paid: boolean;
 }

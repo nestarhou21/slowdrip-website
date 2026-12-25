@@ -1,4 +1,5 @@
 import type { Order } from '@/types/order';
+import { itemOptions } from '@/lib/sugar';
 
 export async function sendMessage(chatId: string, text: string, token = process.env.TELEGRAM_BOT_TOKEN) {
   const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
@@ -19,13 +20,14 @@ export async function notifyNewOrder(order: Order) {
   if (!chatId) return;
 
   const lines = order.items.map(
-    (i) => `  • ${esc(i.name)}${i.size ? ` (${i.size})` : ''} ×${i.quantity} — ${i.price ? `$${(i.price * i.quantity).toFixed(2)}` : 'ADD PRICE AT COUNTER'}`
+    (i) => `  • ${esc(i.name)}${itemOptions(i) ? ` (${itemOptions(i)})` : ''} ×${i.quantity} — ${i.price ? `$${(i.price * i.quantity).toFixed(2)}` : 'ADD PRICE AT COUNTER'}`
   );
 
   const message = [
     `🛎 <b>New Order #${order.id}</b>`,
     '',
     `🪑 <b>TABLE ${esc(order.table)}</b>`,
+    ...(order.name ? [`👤 <b>${esc(order.name)}</b>`] : []),
     order.paid ? '✅ <b>Customer says PAID</b> (please check)' : '💵 <b>NOT PAID YET</b>',
     '',
     '<b>Items:</b>',

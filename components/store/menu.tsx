@@ -3,10 +3,11 @@
 import { useState, useMemo } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Search, X, Plus, Coffee } from 'lucide-react';
+import { Search, X, Plus, Coffee, ChevronDown } from 'lucide-react';
 import { useCart } from '@/contexts/cart-context';
 import type { MenuItem } from '@/types/menu';
 import { isChristmas } from '@/lib/christmas-menu';
+import { SUGAR_LEVELS, type Sugar } from '@/lib/sugar';
 
 function parsePrice(p: string) {
   return parseFloat(p.replace('$', ''));
@@ -16,6 +17,7 @@ function MenuCard({ item }: { item: MenuItem }) {
   const { addItem } = useCart();
   const onlyL = !item.priceM && !!item.priceL;
   const [size, setSize] = useState<'M' | 'L'>(onlyL ? 'L' : 'M');
+  const [sugar, setSugar] = useState<Sugar>('100%');
 
   const shown = size === 'L' && item.priceL ? item.priceL : item.priceM;
   const price = shown ? parsePrice(shown) : 0;
@@ -30,6 +32,7 @@ function MenuCard({ item }: { item: MenuItem }) {
       menuItemId: item.id,
       name: item.name,
       size: item.noSize ? undefined : size,
+      sugar: item.drink ? sugar : undefined,
       price,
       image: item.image,
     });
@@ -95,6 +98,22 @@ function MenuCard({ item }: { item: MenuItem }) {
           </div>
         ) : (
           <p className="text-xs font-bold text-white">{onlyL ? `Size L ${item.priceL}` : item.priceM || 'Price at the counter'}</p>
+        )}
+
+        {item.drink && (
+          <label className="relative flex min-h-10 sm:min-h-8 items-center justify-between rounded-sm border border-white/30 pl-2.5 text-xs font-bold text-white transition-colors hover:border-white/60 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-white">
+            Sugar
+            {/* 16px text, or an iPhone zooms the page in when it opens */}
+            <select
+              value={sugar}
+              onChange={e => setSugar(e.target.value as Sugar)}
+              aria-label={`Sugar for ${item.name}`}
+              className="absolute inset-0 w-full cursor-pointer appearance-none bg-transparent pr-7 text-right text-base sm:text-xs font-bold outline-none [text-align-last:right]"
+            >
+              {SUGAR_LEVELS.map(s => <option key={s} value={s} className="text-black">{s}</option>)}
+            </select>
+            <ChevronDown aria-hidden className="pointer-events-none absolute right-2 h-3.5 w-3.5" />
+          </label>
         )}
 
         {isTree && (

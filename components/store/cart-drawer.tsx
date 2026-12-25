@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { X, Minus, Plus, ShoppingBag } from 'lucide-react';
 import { itemPrice, useCart } from '@/contexts/cart-context';
+import { itemOptions } from '@/lib/sugar';
 
 export function CartDrawer() {
   const { items, isOpen, closeCart, removeItem, updateQuantity, total, unpriced, count, table } = useCart();
@@ -63,7 +64,7 @@ export function CartDrawer() {
                   <p className="text-sm font-semibold text-[#1A4B75] leading-tight line-clamp-2">
                     {item.name}
                   </p>
-                  {item.size && <p className="text-xs text-gray-500 mt-0.5">Size {item.size}</p>}
+                  {itemOptions(item) && <p className="text-xs text-gray-500 mt-0.5">{itemOptions(item)}</p>}
                   <p className="text-sm font-bold text-[#1A4B75] mt-1">
                     {itemPrice(item)}
                   </p>
