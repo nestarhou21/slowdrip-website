@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notoKhmer } from '@/lib/fonts';
-import { KNY_DAYS } from '@/lib/kny-data';
 
 export const metadata: Metadata = {
   title: 'Songkran · Slow Drip',
@@ -51,53 +50,8 @@ export default function SongkranPage() {
         </div>
       </section>
 
-      {/* The three days */}
-      <section className="w-full bg-white py-20 md:py-28">
-        <div className="max-w-6xl mx-auto px-6">
-          <div className="text-center mb-12">
-            <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#1A4B75] mb-3">
-              Three Days of Celebration
-            </p>
-            <h2 className="text-4xl md:text-5xl font-bold text-[#1A4B75] leading-tight">
-              The heart of the festival.
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {KNY_DAYS.map(({ icon, title, khmer, chip, desc, tint, chipTint, circle }, i) => (
-              <div key={title} className={`group rounded-2xl ${tint} p-7 flex flex-col items-start gap-4`}>
-                <span
-                  className={`orb-float relative flex h-16 w-16 items-center justify-center rounded-full text-3xl ${circle} ring-1 ring-white/50 shadow-[0_12px_24px_-8px_rgba(0,0,0,0.45)] transition-transform duration-300 group-hover:-translate-y-1 group-hover:rotate-6`}
-                  style={{ animationDelay: `${i * 0.5}s` }}
-                >
-                  {/* 3D sphere sheen: highlight top-left, shade bottom-right */}
-                  <span
-                    className="pointer-events-none absolute inset-0 rounded-full"
-                    style={{
-                      background:
-                        'radial-gradient(circle at 32% 26%, rgba(255,255,255,.65), rgba(255,255,255,0) 55%), radial-gradient(circle at 72% 82%, rgba(0,0,0,.22), rgba(0,0,0,0) 60%)',
-                    }}
-                  />
-                  <span className="relative drop-shadow-[0_2px_3px_rgba(0,0,0,0.35)]">{icon}</span>
-                </span>
-                <div>
-                  <span className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider ${chipTint}`}>
-                    {chip}
-                  </span>
-                  <h3 className="text-xl font-bold text-[#1A4B75] mt-3">{title}</h3>
-                  <p className={`${notoKhmer.className} text-base font-semibold text-[#1A4B75]/80 mt-1`}>
-                    {khmer}
-                  </p>
-                  <p className="text-sm text-gray-500 leading-relaxed mt-3">{desc}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* Campaign story + photos */}
-      <section className="w-full bg-[#FAF6EC] py-20 md:py-28">
+      <section className="w-full bg-white py-20 md:py-28">
         <div className="max-w-6xl mx-auto px-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center">
             <div>
