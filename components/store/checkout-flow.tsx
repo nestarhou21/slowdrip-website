@@ -7,9 +7,10 @@ import { Check, ChevronRight, Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import { itemPrice, useCart } from '@/contexts/cart-context';
 import { DrinkOptions } from '@/components/store/drink-options';
 import { itemOptions } from '@/lib/sugar';
-import { NAME_MAX, cleanName, cleanTable } from '@/lib/table';
+import { SeatPicker } from '@/components/store/seat-picker';
+import { NAME_MAX, chairsIn, cleanName, placeName, type Zone } from '@/lib/table';
 
-type Placed = { number: string; table: string; name?: string; lines: string[]; paid: boolean; total: number; unpriced: string[] };
+type Placed = { number: string; zone: Zone; table: string; name?: string; lines: string[]; paid: boolean; total: number; unpriced: string[] };
 
 const PAYMENT = [
   { paid: false, title: 'Not paid yet', text: 'Pay at the counter' },
@@ -18,15 +19,14 @@ const PAYMENT = [
 
 /** Orders inside the garden: what, which table, whether it is paid, and a name if they like. Nothing else. */
 export function CheckoutFlow() {
-  const { items, total, unpriced, updateQuantity, removeItem, clearCart, table, setTable, leaveTable } = useCart();
-  const [typed, setTyped] = useState('');
+  const { items, total, unpriced, updateQuantity, removeItem, clearCart, table, zone } = useCart();
   const [name, setName] = useState('');
   const [paid, setPaid] = useState(false);
   const [placed, setPlaced] = useState<Placed | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [slow, setSlow] = useState(false);
   const [error, setError] = useState('');
-  const tableInput = useRef<HTMLInputElement>(null);
+  const seat = useRef<HTMLDivElement>(null);
 
   // Without this, a phone stays scrolled down and the order number is never seen
   useEffect(() => { if (placed) window.scrollTo({ top: 0, behavior: 'instant' }); }, [placed]);
@@ -40,10 +40,10 @@ export function CheckoutFlow() {
   async function placeOrder(e: React.FormEvent) {
     e.preventDefault();
     if (submitting) return;
-    const at = table ?? cleanTable(typed);
-    if (!at) {
-      setError(typed.trim() ? 'Check the table number. It looks like 5 or A2.' : 'Add your table number.');
-      tableInput.current?.focus();
+    if (!zone || !table) {
+      setError(zone ? 'Choose your table number.' : 'Choose zone 1 or zone 2, so we know where to bring it.');
+      seat.current?.querySelector<HTMLInputElement>(zone ? 'input[name=table]' : 'input[name=zone]')?.focus({ preventScroll: true });
+      seat.current?.scrollIntoView({ block: 'center' });
       return;
     }
     setError('');
@@ -54,7 +54,8 @@ export function CheckoutFlow() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           items: items.map(({ menuItemId, name, size, sugar, hot, price, quantity }) => ({ menuItemId, name, size, sugar, hot, price, quantity })),
-          table: at,
+          zone,
+          table,
           name,
           paid,
         }),
@@ -62,10 +63,9 @@ export function CheckoutFlow() {
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.orderId) throw new Error(data?.error);
       setPlaced({
-        number: data.orderId, table: at, name: cleanName(name), paid, total, unpriced,
+        number: data.orderId, zone, table, name: cleanName(name), paid, total, unpriced,
         lines: items.map(i => `${i.quantity} × ${i.name}${itemOptions(i) ? ` (${itemOptions(i)})` : ''}`),
       });
-      setTable(at);
       clearCart();
     } catch (err) {
       const known = err instanceof Error && !(err instanceof TypeError) && err.message;
@@ -85,7 +85,7 @@ export function CheckoutFlow() {
           <div>
             <h1 className="text-2xl font-bold text-[#1A4B75]">Order placed</h1>
             <p className="mt-2 text-sm leading-relaxed text-gray-600">
-              {placed.name ? `Thank you, ${placed.name}. ` : ''}Stay in your seat. We&apos;ll bring it to table {placed.table}.
+              {placed.name ? `Thank you, ${placed.name}. ` : ''}Stay in your seat. We&apos;ll bring it to {placeName(placed.zone, placed.table)}.
             </p>
           </div>
           <div className="w-full rounded-sm bg-[#1A4B75] px-4 py-5 text-white">
@@ -99,6 +99,7 @@ export function CheckoutFlow() {
             </div>
             {[
               ...(placed.name ? [['Name', placed.name]] : []),
+              ['Zone', `${placed.zone}, ${chairsIn(placed.zone).toLowerCase()}`],
               ['Table', placed.table],
               ['Payment', placed.paid ? 'Paid, our team will check' : 'Not paid yet'],
               ['Total', `$${placed.total.toFixed(2)}`],
@@ -115,7 +116,7 @@ export function CheckoutFlow() {
             )}
           </dl>
           {!placed.paid && (
-            <p className="text-sm leading-relaxed text-gray-600">Pay at the counter and tell us you&apos;re at table {placed.table}.</p>
+            <p className="text-sm leading-relaxed text-gray-600">Pay at the counter and tell us you&apos;re at {placeName(placed.zone, placed.table)}.</p>
           )}
           <Link href="/menu" className="rounded-sm bg-[#1A4B75] px-10 py-3.5 text-sm font-bold text-white transition-colors hover:bg-[#1A4B75]/90">
             Order something else
@@ -173,30 +174,7 @@ export function CheckoutFlow() {
         </div>
 
         <div className="space-y-6 rounded-sm border border-gray-100 bg-white p-5">
-          {table ? (
-            <div className="flex items-center justify-between gap-4">
-              <p className="text-lg font-bold text-[#1A4B75]">Table {table}</p>
-              <button type="button" onClick={() => { setTyped(''); leaveTable(); }} className="-my-2 py-2 text-sm text-[#1A4B75] underline underline-offset-2">
-                Change table
-              </button>
-            </div>
-          ) : (
-            <div>
-              <label htmlFor="table" className="text-sm font-bold text-[#1A4B75]">Table number</label>
-              <input
-                ref={tableInput}
-                id="table"
-                value={typed}
-                onChange={e => { setTyped(e.target.value); setError(''); }}
-                maxLength={6}
-                autoComplete="off"
-                autoCapitalize="characters"
-                aria-describedby="table-hint"
-                className="mt-2 block w-full rounded-sm border border-gray-300 px-4 py-3 text-lg font-bold text-[#1A4B75] focus:border-[#1A4B75] focus:outline-none focus:ring-1 focus:ring-[#1A4B75]"
-              />
-              <p id="table-hint" className="mt-1.5 text-xs text-gray-500">It&apos;s on the card on your table.</p>
-            </div>
-          )}
+          <div ref={seat}><SeatPicker onPick={() => setError('')} /></div>
 
           <div>
             <label htmlFor="name" className="text-sm font-bold text-[#1A4B75]">Your name <span className="font-normal text-gray-500">(optional)</span></label>

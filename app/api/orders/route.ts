@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { notifyNewOrder } from '@/lib/telegram';
-import { cleanName, cleanTable } from '@/lib/table';
+import { chairsIn, cleanName, cleanTable, cleanZone } from '@/lib/table';
 import { isSugar } from '@/lib/sugar';
 import { MAX_QUANTITY, type Order, type OrderItem } from '@/types/order';
 
@@ -37,6 +37,8 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const table = cleanTable(body.table);
+    // Missing only from a page that was already open before there were zones
+    const zone = cleanZone(body.zone);
     if (!table) return NextResponse.json({ error: 'Add your table number.' }, { status: 400 });
 
     const name = cleanName(body.name);
@@ -52,7 +54,7 @@ export async function POST(req: NextRequest) {
 
     // Forward to the Slow Drip POS backend so the order shows up in the admin
     // portal. It stays unpaid there: a customer's word does not settle the till.
-    const posNotes = `TABLE ${table} | ${paid ? 'CUSTOMER SAYS PAID, PLEASE CHECK' : 'NOT PAID YET'}`;
+    const posNotes = `${zone ? `ZONE ${zone} (${chairsIn(zone).toUpperCase()}), ` : ''}TABLE ${table} | ${paid ? 'CUSTOMER SAYS PAID, PLEASE CHECK' : 'NOT PAID YET'}`;
 
     let posOrder: { id: string; order_number: string } | null = null;
     try {
@@ -61,6 +63,7 @@ export async function POST(req: NextRequest) {
         signal: AbortSignal.timeout(POS_TIMEOUT_MS),
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
+          zone,
           table,
           customer_name: name ?? null,
           order_type: 'dine_in',
@@ -102,6 +105,7 @@ export async function POST(req: NextRequest) {
       status: 'pending',
       total,
       createdAt: new Date(),
+      zone: zone ?? undefined,
       table,
       name,
       paid,

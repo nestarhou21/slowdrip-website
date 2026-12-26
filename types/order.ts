@@ -1,4 +1,5 @@
 import type { Sugar } from '@/lib/sugar';
+import type { Zone } from '@/lib/table';
 
 export type OrderStatus =
   | 'pending'
@@ -28,6 +29,8 @@ export interface Order {
   status: OrderStatus;
   total: number;
   createdAt: Date;
+  /** 1 is the small chairs, 2 the big chairs. */
+  zone?: Zone;
   table: string;
   /** Optional, so staff can call it out. */
   name?: string;

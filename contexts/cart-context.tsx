@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
 import type { Sugar } from '@/lib/sugar';
 import { MAX_QUANTITY } from '@/types/order';
-import { TABLE_KEY, cleanTable } from '@/lib/table';
+import { TABLE_KEY, ZONE_KEY, cleanTable, cleanZone, type Zone } from '@/lib/table';
 
 export interface CartItem {
   cartId: string;
@@ -45,6 +45,9 @@ interface CartContextValue {
   /** From the QR code on a table, or the last table they ordered to. */
   table: string | null;
   setTable: (table: string) => void;
+  /** 1 is the small chairs, 2 the big chairs. */
+  zone: Zone | null;
+  setZone: (zone: Zone) => void;
   leaveTable: () => void;
 }
 
@@ -55,15 +58,26 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [table, setTableState] = useState<string | null>(null);
 
+  const [zone, setZoneState] = useState<Zone | null>(null);
+
   // Kept for this browser tab only, so tomorrow's order from home is not sent
   // to today's table.
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const scanned = cleanTable(params.get('table'));
+    const scannedZone = cleanZone(params.get('zone'));
     try {
-      const scanned = cleanTable(new URLSearchParams(window.location.search).get('table'));
-      if (scanned) sessionStorage.setItem(TABLE_KEY, scanned);
+      if (scanned) {
+        sessionStorage.setItem(TABLE_KEY, scanned);
+        // A card from before there were zones says nothing about the zone, so ask again
+        if (scannedZone) sessionStorage.setItem(ZONE_KEY, scannedZone);
+        else sessionStorage.removeItem(ZONE_KEY);
+      }
       setTableState(scanned ?? cleanTable(sessionStorage.getItem(TABLE_KEY)));
+      setZoneState(scanned ? scannedZone : cleanZone(sessionStorage.getItem(ZONE_KEY)));
     } catch {
-      setTableState(cleanTable(new URLSearchParams(window.location.search).get('table')));
+      setTableState(scanned);
+      setZoneState(scannedZone);
     }
   }, []);
 
@@ -72,13 +86,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
     try { sessionStorage.setItem(TABLE_KEY, t); } catch { /* storage is blocked */ }
   }, []);
 
+  const setZone = useCallback((z: Zone) => {
+    setZoneState(z);
+    try { sessionStorage.setItem(ZONE_KEY, z); } catch { /* storage is blocked */ }
+  }, []);
+
   const leaveTable = useCallback(() => {
     setTableState(null);
-    try { sessionStorage.removeItem(TABLE_KEY); } catch { /* storage is blocked */ }
+    setZoneState(null);
+    try { sessionStorage.removeItem(TABLE_KEY); sessionStorage.removeItem(ZONE_KEY); } catch { /* storage is blocked */ }
     // Otherwise a refresh would read the table from the address again
     const url = new URL(window.location.href);
     if (url.searchParams.has('table')) {
       url.searchParams.delete('table');
+      url.searchParams.delete('zone');
       window.history.replaceState(window.history.state, '', url);
     }
   }, []);
@@ -135,7 +156,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       total, unpriced, count, isOpen,
       openCart: () => setIsOpen(true),
       closeCart: () => setIsOpen(false),
-      table, setTable, leaveTable,
+      table, setTable, zone, setZone, leaveTable,
     }}>
       {children}
     </CartContext.Provider>

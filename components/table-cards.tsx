@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { Printer } from 'lucide-react';
 import { bricolage } from '@/lib/fonts';
 import { qrBox, qrPath } from '@/lib/qr';
+import { ZONES, type Zone } from '@/lib/table';
 
 // Always the live address, even when the cards are printed from a test copy
 const SITE = 'https://www.slowdrip.cafe';
@@ -14,8 +15,9 @@ const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(
 
 /** Print sheet for staff: four table cards on each A4 page. */
 export function TableCards() {
+  const [zone, setZone] = useState<Zone>('1');
   const [first, setFirst] = useState('1');
-  const [last, setLast] = useState('8');
+  const [last, setLast] = useState(String(ZONES[0].tables));
 
   const from = clamp(Number(first), 1, 999);
   const to = clamp(Number(last), from, Math.min(999, from + MAX_CARDS - 1));
@@ -32,9 +34,24 @@ export function TableCards() {
         <div className="mx-auto max-w-[210mm]">
           <h1 className={`${bricolage.className} text-3xl font-bold tracking-tight text-[#1A4B75]`}>Table QR cards</h1>
           <p className="mt-2 max-w-[60ch] text-base text-gray-600">
-            Choose your table numbers, print on A4 and cut along the dotted lines. Put each card on the table with the same number.
+            Choose the zone and its table numbers, print on A4 and cut along the dotted lines. Put each card on the table with the same number.
           </p>
           <div className="mt-5 flex flex-wrap items-end gap-4">
+            <label className="text-sm font-semibold text-gray-700">
+              Zone
+              <select
+                value={zone}
+                onChange={(e) => {
+                  const picked = ZONES.find((z) => z.id === e.target.value)!;
+                  setZone(picked.id);
+                  setFirst('1');
+                  setLast(String(picked.tables));
+                }}
+                className={field.replace('w-24', 'w-52')}
+              >
+                {ZONES.map((z) => <option key={z.id} value={z.id}>Zone {z.id}, {z.chairs.toLowerCase()}</option>)}
+              </select>
+            </label>
             <label className="text-sm font-semibold text-gray-700">
               First table
               <input type="number" min={1} max={999} value={first} onChange={(e) => setFirst(e.target.value)} className={field} />
@@ -68,11 +85,11 @@ export function TableCards() {
               >
                 <Image src="/asset/Logo/black_logo.png" alt="Slow Drip" width={220} height={48} loading="eager" className="h-[20mm] w-auto" />
                 <h2 className={`${bricolage.className} text-[10.5mm] font-bold leading-none tracking-tight`}>Scan to order</h2>
-                <svg viewBox={`0 0 ${qrBox} ${qrBox}`} className="h-[62mm] w-[62mm]" shapeRendering="crispEdges" role="img" aria-label={`QR code for table ${table}`}>
-                  <path d={qrPath(`${SITE}/t/${table}`)} fill="#000" />
+                <svg viewBox={`0 0 ${qrBox} ${qrBox}`} className="h-[62mm] w-[62mm]" shapeRendering="crispEdges" role="img" aria-label={`QR code for zone ${zone}, table ${table}`}>
+                  <path d={qrPath(`${SITE}/t/${zone}-${table}`)} fill="#000" />
                 </svg>
                 <p className="text-[4mm] leading-snug text-gray-700">Order on your phone and we&apos;ll bring it to you. Pay at the counter.</p>
-                <p className={`${bricolage.className} text-[9mm] font-bold leading-none`}>Table {table}</p>
+                <p className={`${bricolage.className} text-[9mm] font-bold leading-none`}>Zone {zone}, table {table}</p>
               </section>
             ))}
           </div>

@@ -1,5 +1,6 @@
 import type { Order } from '@/types/order';
 import { itemOptions } from '@/lib/sugar';
+import { chairsIn } from '@/lib/table';
 
 export async function sendMessage(chatId: string, text: string, token = process.env.TELEGRAM_BOT_TOKEN) {
   const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
@@ -26,7 +27,7 @@ export async function notifyNewOrder(order: Order) {
   const message = [
     `🛎 <b>New Order #${order.id}</b>`,
     '',
-    `🪑 <b>TABLE ${esc(order.table)}</b>`,
+    `🪑 <b>${order.zone ? `ZONE ${order.zone} (${chairsIn(order.zone)}), ` : ''}TABLE ${esc(order.table)}</b>`,
     ...(order.name ? [`👤 <b>${esc(order.name)}</b>`] : []),
     order.paid ? '✅ <b>Customer says PAID</b> (please check)' : '💵 <b>NOT PAID YET</b>',
     '',
