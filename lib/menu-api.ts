@@ -1,6 +1,6 @@
 import type { MenuItem } from '@/types/menu';
 import { menuItems as staticMenu } from './menu-data';
-import { christmasMenu, isChristmas } from './christmas-menu';
+import { SET_DRINKS, christmasMenu, isChristmas, isSmoresSet } from './christmas-menu';
 
 const fallbackMenu = [...christmasMenu, ...staticMenu.map((i): MenuItem => ({ ...i, drink: true }))];
 
@@ -51,6 +51,7 @@ export async function getMenuItems(): Promise<MenuItem[]> {
         category: p.category,
         noSize: p.variants.length === 0,
         drink: p.type === 'drink',
+        drinksIncluded: isChristmas(p.category) && isSmoresSet(p.name) ? SET_DRINKS : undefined,
         hot: /\bhot\b/i.test(p.category),
       };
     });

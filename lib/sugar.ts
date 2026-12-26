@@ -7,3 +7,7 @@ export const isSugar = (v: unknown): v is Sugar => SUGAR_LEVELS.includes(v as Su
 /** "Hot, 50% sugar", or nothing for things that are not drinks. */
 export const itemOptions = (i: { hot?: boolean; size?: string; sugar?: string }) =>
   [i.hot && 'Hot', i.size && `Size ${i.size}`, i.sugar && `${i.sugar} sugar`].filter(Boolean).join(', ');
+
+/** The drinks in a set as "1 × Matcha Velvet Cream (Size L, 50% sugar)", counted over every set on the line. */
+export const setDrinkLines = (i: { quantity: number; drinks?: ({ name: string; sugar: string } | null)[] }) =>
+  (i.drinks ?? []).flatMap((d) => (d ? [`${i.quantity} × ${d.name} (${itemOptions({ size: 'L', sugar: d.sugar })})`] : []));

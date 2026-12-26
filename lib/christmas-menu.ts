@@ -3,6 +3,10 @@ import type { MenuItem } from '@/types/menu';
 export const CHRISTMAS_CATEGORY = 'Christmas Campaign';
 export const isChristmas = (category: string) => /christmas/i.test(category);
 
+/** Seasonal drinks that come with one s'mores set. The customer chooses each one (owner, 26 Dec 2026). */
+export const SET_DRINKS = 2;
+export const isSmoresSet = (name: string) => /s.?mores/i.test(name);
+
 const photo = (file: string) => `/asset/christmas/menu/${file}`;
 
 /**
@@ -20,6 +24,6 @@ export const christmasMenu: MenuItem[] = [
   { id: 9002, name: 'Matcha Velvet Cream', priceM: '', priceL: '$3.99', category: CHRISTMAS_CATEGORY, image: photo('matcha-velvet-cream.webp'), description: 'Matcha under pink cream and soft marshmallows', drink: true },
   { id: 9003, name: 'Chocolate Marshmallow', priceM: '', priceL: '$3.99', category: CHRISTMAS_CATEGORY, image: photo('chocolate-marshmallow.webp'), description: 'Chocolate under pink cream and toasted marshmallows', drink: true },
   { id: 9004, name: 'Earl Grey Winter Matcha', priceM: '', priceL: '$3.99', category: CHRISTMAS_CATEGORY, image: photo('earl-grey-winter-matcha.webp'), description: 'Earl Grey and matcha under soft matcha cream', drink: true },
-  { id: 9005, name: "S'mores", priceM: '', category: CHRISTMAS_CATEGORY, image: photo('smores.svg'), description: 'Toasted marshmallow and chocolate between two biscuits', noSize: true },
+  { id: 9005, name: "S'mores Set", priceM: '', category: CHRISTMAS_CATEGORY, image: photo('smores.svg'), description: 'Toasted marshmallow and chocolate between two biscuits, with 2 seasonal drinks of your choice', noSize: true, drinksIncluded: SET_DRINKS },
   { id: 9006, name: 'DIY Christmas Tree', priceM: '', category: CHRISTMAS_CATEGORY, image: '/asset/christmas/campaign.jpg', description: 'Decorate a little tree at your table. We bring the tree and a tray for your pieces', noSize: true },
 ];

@@ -14,6 +14,8 @@ export interface MenuItem {
   noSize?: boolean;
   /** Drinks also ask for a sugar level. */
   drink?: boolean;
+  /** How many seasonal drinks come with it, already in its price. */
+  drinksIncluded?: number;
   /** From the hot drinks list. Some share a name with an iced drink. */
   hot?: boolean;
 }

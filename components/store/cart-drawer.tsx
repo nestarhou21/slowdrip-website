@@ -1,13 +1,23 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { X, Minus, Plus, ShoppingBag } from 'lucide-react';
-import { itemPrice, useCart } from '@/contexts/cart-context';
+import { itemPrice, needsDrinks, useCart } from '@/contexts/cart-context';
 import { DrinkOptions } from '@/components/store/drink-options';
 
 export function CartDrawer() {
   const { items, isOpen, closeCart, removeItem, updateQuantity, total, unpriced, count, table } = useCart();
+  const list = useRef<HTMLDivElement>(null);
+
+  // A set just added is last in the list, and its drinks still have to be chosen
+  const last = items.at(-1);
+  const toChoose = isOpen && last && needsDrinks(last) ? last.cartId : null;
+  useEffect(() => {
+    const line = toChoose && list.current?.lastElementChild;
+    if (line instanceof HTMLElement) list.current!.scrollTop = line.offsetTop - list.current!.offsetTop - 16;
+  }, [toChoose]);
 
   return (
     <>
@@ -43,7 +53,7 @@ export function CartDrawer() {
         </div>
 
         {/* Items */}
-        <div className="flex-1 overflow-y-auto py-4 px-5 space-y-4">
+        <div ref={list} className="flex-1 overflow-y-auto py-4 px-5 space-y-4">
           {items.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full gap-3 text-center py-16">
               <ShoppingBag className="w-10 h-10 text-gray-200" />
@@ -59,7 +69,7 @@ export function CartDrawer() {
             items.map(item => (
               <div key={item.cartId} className="space-y-3 border-b border-gray-100 pb-4 last:border-0">
               <div className="flex gap-3 items-start">
-                <div className="relative w-16 h-16 flex-shrink-0 rounded-md overflow-hidden bg-gray-50">
+                <div className="relative w-16 h-16 max-[359px]:w-14 max-[359px]:h-14 flex-shrink-0 rounded-md overflow-hidden bg-gray-50">
                   <Image src={item.image} alt={item.name} fill className="object-cover p-1" />
                 </div>
                 <div className="flex-1 min-w-0">

@@ -12,7 +12,7 @@ function parsePrice(p: string) {
   return parseFloat(p.replace('$', ''));
 }
 
-function MenuCard({ item, first }: { item: MenuItem; first: boolean }) {
+function MenuCard({ item, first, seasonal }: { item: MenuItem; first: boolean; seasonal: MenuItem[] }) {
   const { addItem } = useCart();
   const priceM = item.priceM ? parsePrice(item.priceM) : 0;
   const priceL = item.priceL ? parsePrice(item.priceL) : 0;
@@ -31,6 +31,10 @@ function MenuCard({ item, first }: { item: MenuItem; first: boolean }) {
       size: item.noSize ? undefined : priceM ? 'M' : 'L',
       sugar: item.drink ? '100%' : undefined,
       hot: item.hot,
+      ...(item.drinksIncluded && seasonal.length && {
+        drinks: Array<null>(item.drinksIncluded).fill(null),
+        choices: seasonal.map(d => ({ name: d.name, image: d.image })),
+      }),
       prices: { M: priceM, L: priceL },
       price,
       image: item.image,
@@ -116,6 +120,9 @@ export function Menu({ items }: { items: MenuItem[] }) {
     return c;
   }, [items]);
 
+  // What can be chosen in a s'mores set
+  const seasonal = useMemo(() => items.filter(i => i.drink && isChristmas(i.category)), [items]);
+
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return items.filter(item => {
@@ -181,7 +188,7 @@ export function Menu({ items }: { items: MenuItem[] }) {
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
-            {filtered.map((item, i) => <MenuCard key={item.id} item={item} first={i < 4} />)}
+            {filtered.map((item, i) => <MenuCard key={item.id} item={item} first={i < 4} seasonal={seasonal} />)}
           </div>
         )}
       </div>

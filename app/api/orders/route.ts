@@ -2,6 +2,7 @@ import { NextRequest, NextResponse, after } from 'next/server';
 import { notifyNewOrder } from '@/lib/telegram';
 import { chairsIn, cleanName, cleanTable, cleanZone } from '@/lib/table';
 import { isSugar } from '@/lib/sugar';
+import { SET_DRINKS, isSmoresSet } from '@/lib/christmas-menu';
 import { MAX_QUANTITY, type Order, type OrderItem } from '@/types/order';
 
 const POS_API_URL = process.env.POS_API_URL ?? 'http://localhost:8000/api';
@@ -49,6 +50,11 @@ export async function POST(req: NextRequest) {
     if (!items.every((i) => Number.isInteger(Number(i.quantity)) && Number(i.quantity) <= MAX_QUANTITY)) {
       return NextResponse.json({ error: `You can order up to ${MAX_QUANTITY} of one item here. For more, please ask our staff.` }, { status: 400 });
     }
+    // Drinks in a set are free, so only a set can have them, and only as many as come with it.
+    // A page that was already open before sets had drinks sends none, and staff ask.
+    if (!items.every((i) => i.drinks == null || (isSmoresSet(i.name) && Array.isArray(i.drinks) && i.drinks.length === SET_DRINKS && i.drinks.every((d) => typeof d?.name === 'string' && d.name && d.name.length <= 100 && isSugar(d.sugar))))) {
+      return NextResponse.json({ error: `Choose the ${SET_DRINKS} drinks for your s'mores set.` }, { status: 400 });
+    }
     const total = items.reduce((sum, i) => sum + Number(i.price) * Number(i.quantity), 0);
     const paid = body.paid === true;
 
@@ -68,15 +74,23 @@ export async function POST(req: NextRequest) {
           customer_name: name ?? null,
           order_type: 'dine_in',
           notes: posNotes,
-          items: items.map((i) => ({
+          items: items.flatMap((i) => [{
             name: i.name,
             size: i.size ?? null,
             quantity: i.quantity,
             unit_price: i.price,
             // Written the way the till does, which is what its cup labels read.
             // A label shows "Hot" in place of a size, so a hot drink with a size says it in a note.
-            customisation: [i.hot && (i.size ? 'HOT' : 'Ice: Hot Drink'), i.sugar && `Sugar: ${i.sugar}`, !Number(i.price) && 'ADD PRICE AT COUNTER'].filter(Boolean).join(' | ') || null,
-          })),
+            customisation: [i.hot && (i.size ? 'HOT' : 'Ice: Hot Drink'), i.sugar && `Sugar: ${i.sugar}`, !Number(i.price) && 'ADD PRICE AT COUNTER', isSmoresSet(i.name) && !i.drinks && `ASK WHICH ${SET_DRINKS} DRINKS`].filter(Boolean).join(' | ') || null,
+          },
+          // Their own lines, so each cup gets its own label
+          ...(i.drinks ?? []).map((d) => ({
+            name: d.name,
+            size: 'L',
+            quantity: i.quantity,
+            unit_price: 0,
+            customisation: `Sugar: ${d.sugar} | In s'mores set`,
+          }))]),
         }),
       });
 

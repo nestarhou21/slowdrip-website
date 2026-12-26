@@ -1,5 +1,5 @@
 import type { Order } from '@/types/order';
-import { itemOptions } from '@/lib/sugar';
+import { itemOptions, setDrinkLines } from '@/lib/sugar';
 import { chairsIn } from '@/lib/table';
 
 export async function sendMessage(chatId: string, text: string, token = process.env.TELEGRAM_BOT_TOKEN) {
@@ -20,8 +20,9 @@ export async function notifyNewOrder(order: Order) {
   const chatId = process.env.TELEGRAM_CHAT_ID;
   if (!chatId) return;
 
-  const lines = order.items.map(
-    (i) => `  • ${esc(i.name)}${itemOptions(i) ? ` (${itemOptions(i)})` : ''} ×${i.quantity} — ${i.price ? `$${(i.price * i.quantity).toFixed(2)}` : 'ADD PRICE AT COUNTER'}`
+  const lines = order.items.flatMap(
+    (i) => [`  • ${esc(i.name)}${itemOptions(i) ? ` (${itemOptions(i)})` : ''} ×${i.quantity} — ${i.price ? `$${(i.price * i.quantity).toFixed(2)}` : 'ADD PRICE AT COUNTER'}`,
+      ...setDrinkLines(i).map((d) => `      ${esc(d)}, in the set`)]
   );
 
   const message = [

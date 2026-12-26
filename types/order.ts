@@ -12,6 +12,12 @@ export type OrderStatus =
 /** Of one drink, in one order. The shop's server refuses more. */
 export const MAX_QUANTITY = 50;
 
+/** A drink that comes with a set. Always size L, like the seasonal drinks. */
+export interface SetDrink {
+  name: string;
+  sugar: Sugar;
+}
+
 export interface OrderItem {
   menuItemId: number;
   name: string;
@@ -19,6 +25,8 @@ export interface OrderItem {
   /** Drinks only. */
   sugar?: Sugar;
   hot?: boolean;
+  /** Chosen by the customer, and already in the price. */
+  drinks?: SetDrink[];
   price: number;
   quantity: number;
 }
