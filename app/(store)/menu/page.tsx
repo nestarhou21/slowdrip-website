@@ -1,9 +1,11 @@
 import { Menu } from '@/components/store/menu';
+import { JsonLd } from '@/components/json-ld';
+import { menuData } from '@/lib/structured-data';
 import { getMenuItems } from '@/lib/menu-api';
 
 export const metadata = {
-  title: 'Menu · Slow Drip Cafe & Eatery',
-  description: 'Browse our full menu of coffees, matchas, teas and more. Order from your table and we bring it to you.',
+  title: 'Menu and Prices | Slow Drip Cafe, Phnom Penh',
+  description: 'Every coffee, matcha and tea at Slow Drip in Chroy Chongva, Phnom Penh, with prices. Order from your table and we bring it to you.',
 };
 
 export default async function MenuPage() {
@@ -12,6 +14,7 @@ export default async function MenuPage() {
 
   return (
     <section id="menu" className="min-h-screen bg-[#FAF9F6]">
+      <JsonLd data={menuData(items)} />
       {/* Page header */}
       <div className="bg-[#1A4B75] px-6 py-7 md:py-14 text-center">
         <h1 className="text-4xl md:text-7xl font-bold text-white uppercase tracking-widest">

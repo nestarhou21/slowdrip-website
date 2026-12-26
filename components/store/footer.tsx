@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SHOP, VISIT } from '@/lib/shop';
 
 const COLUMNS = [
   {
@@ -6,6 +7,7 @@ const COLUMNS = [
     links: [
       { label: 'Home', href: '/' },
       { label: 'Menu', href: '/menu' },
+      { label: 'Visit Us', href: VISIT },
       { label: 'Our Story', href: '/about' },
     ],
   },
@@ -85,6 +87,9 @@ export function Footer() {
           >
             Privacy Policy
           </Link>
+          <p className="text-sm text-[#1A4B75]">
+            {SHOP.address}<br />Every day, {SHOP.hours}
+          </p>
           <p className="text-[10px] md:text-xs font-medium text-[#1A4B75]/60 uppercase tracking-widest">
             All rights reserved. © 2026 - Slowdrip Cafe & Eatery
           </p>

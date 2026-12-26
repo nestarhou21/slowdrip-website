@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import { SHOP } from '@/lib/shop';
 import { SectionHeading } from '@/components/store/section-heading';
 
 const SOCIALS = [
@@ -42,7 +43,7 @@ export function Location() {
               <SectionHeading
                 dark
                 eyebrow="Find Us"
-                title={<>About our<br />cafe shop.</>}
+                title={<>Our cafe in<br />Chroy Chongva.</>}
                 sub={
                   <>
                     A calm café and eatery designed for slow moments, quality coffee, and
@@ -55,11 +56,11 @@ export function Location() {
             <div className="flex flex-col gap-5">
               <div className="border-t border-white/15 pt-5">
                 <p className="text-[9px] font-bold uppercase tracking-[0.25em] text-white/40 mb-1">Location</p>
-                <p className="text-sm font-medium">#188, St. Keo Chenda, Sangkat Chroy Chongva, Phnom Penh</p>
+                <p className="text-sm font-medium">{SHOP.address}</p>
               </div>
               <div className="border-t border-white/15 pt-5">
                 <p className="text-[9px] font-bold uppercase tracking-[0.25em] text-white/40 mb-1">Hours</p>
-                <p className="text-sm font-medium">Mon - Sun · 7:00 AM - 8:00 PM</p>
+                <p className="text-sm font-medium">Every day, {SHOP.hours}</p>
               </div>
               <div className="border-t border-white/15 pt-5">
                 <p className="text-[9px] font-bold uppercase tracking-[0.25em] text-white/40 mb-1">Telegram</p>

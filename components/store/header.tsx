@@ -33,6 +33,7 @@ const NAV_LINKS: NavLink[] = [
     label: 'About',
     href: '/about',
     children: [
+      { label: 'Visit Us', href: '/coffee-chroy-chongva' },
       { label: 'Our Story', href: '/about' },
       { label: 'Contact', href: '/about#location' },
     ],

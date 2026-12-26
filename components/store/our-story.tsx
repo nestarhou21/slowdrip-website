@@ -19,7 +19,7 @@ export function OurStory() {
 
           {/* Text */}
           <div className="flex flex-col gap-7">
-            <SectionHeading
+            <SectionHeading first
               eyebrow="Our Story"
               title={<>A place built for<br />slow moments.</>}
             />

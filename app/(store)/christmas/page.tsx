@@ -6,9 +6,9 @@ import { LOOKS } from '@/lib/christmas-data';
 import { bricolage } from '@/lib/fonts';
 
 export const metadata: Metadata = {
-  title: 'Make a Tree for Someone · Slow Drip Christmas',
+  title: 'Christmas Tree Decorating in Phnom Penh | Slow Drip Cafe',
   description:
-    'Decorate a little Christmas tree with Slow Drip pieces, write a wish and send it to someone. Then come and make it for real at the shop.',
+    'Decorate a little Christmas tree with Slow Drip pieces, write a wish and send it to someone. Then come and make it for real at our cafe in Chroy Chongva, Phnom Penh.',
   openGraph: {
     title: 'Make a tree for someone',
     description: 'Decorate a little Christmas tree, write a wish and send it.',

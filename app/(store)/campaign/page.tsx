@@ -48,7 +48,7 @@ export default function CampaignPage() {
     <main className="pt-16">
       <section className="w-full bg-[#FAF6EC] py-20 md:py-28">
         <div className="max-w-6xl mx-auto px-6">
-          <SectionHeading
+          <SectionHeading first
             center
             eyebrow="Slow Drip Campaigns"
             title="Stories we're pouring."

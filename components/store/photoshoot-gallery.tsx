@@ -47,7 +47,7 @@ export function PhotoshootGallery() {
   return (
     <section id="gallery" className="w-full bg-white py-20 md:py-28 overflow-hidden">
       <div className="max-w-6xl mx-auto px-6 mb-12">
-        <SectionHeading
+        <SectionHeading first
           center
           eyebrow="The Outdoor Shoot"
           title="Drinks that love daylight."

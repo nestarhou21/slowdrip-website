@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { SHOP, VISIT } from '@/lib/shop';
 
 export function SlowMoments() {
   return (
@@ -35,6 +36,10 @@ export function SlowMoments() {
               </h1>
               <p className="text-sm md:text-lg text-[#1A4B75]/70 font-medium max-w-md lg:ml-auto">
                 Your everyday escape for good coffee, comforting bites, and moments worth sharing.
+              </p>
+              <p className="text-base md:text-lg text-[#1A4B75] font-medium max-w-md lg:ml-auto">
+                Find us in <Link href={VISIT} className="underline underline-offset-4 decoration-[#1A4B75]/40 hover:decoration-[#1A4B75]">Chroy Chongva, Phnom Penh</Link>.
+                Open every day, {SHOP.hours}.
               </p>
             </div>
 

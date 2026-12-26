@@ -53,7 +53,7 @@ export function SpinWheel() {
 
           {/* Copy + prize list */}
           <div className="lg:col-start-1 lg:row-start-1">
-            <SectionHeading
+            <SectionHeading first
               eyebrow="Feeling Lucky?"
               title={<>Spin the wheel,<br />win a treat.</>}
               sub={

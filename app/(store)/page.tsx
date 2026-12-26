@@ -1,11 +1,14 @@
 import { SlowMoments } from '@/components/store/slow-moments';
 import { ChristmasTeaser, PhotoshootTeaser, KnyTeaser, ReelsTeaser, SpinTeaser, MembershipTeaser } from '@/components/store/teasers';
 import { Location } from '@/components/store/location';
+import { JsonLd } from '@/components/json-ld';
+import { cafeData } from '@/lib/structured-data';
 import Image from 'next/image';
 
 export default function Home() {
   return (
     <>
+      <JsonLd data={cafeData} />
       <SlowMoments />
       <ChristmasTeaser />
 

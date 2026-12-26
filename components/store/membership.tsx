@@ -49,7 +49,7 @@ export function Membership() {
 
           {/* Heading + copy */}
           <div className="lg:col-start-1 lg:row-start-1">
-            <SectionHeading
+            <SectionHeading first
               eyebrow="Membership"
               title={<>Every sip earns<br />you something.</>}
               sub={
@@ -151,7 +151,7 @@ export function Membership() {
                   <div className="bg-[#1A4B75] text-white px-5 py-2.5 flex justify-between items-center font-mono text-[7.5px]">
                     <span>Keo Chenda St, Phnom Penh</span>
                     <span className="opacity-50">·</span>
-                    <span>Daily 7AM-7PM</span>
+                    <span>Daily 7AM-8PM</span>
                   </div>
                 </div>
               </button>

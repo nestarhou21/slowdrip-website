@@ -72,7 +72,7 @@ export function VideoReels() {
   return (
     <section id="reels" className="w-full bg-[#1A4B75] py-20 md:py-28 overflow-hidden">
       <div className="max-w-6xl mx-auto px-6 mb-12 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-        <SectionHeading dark eyebrow="Slow Drip Reels" title="Watch our reels." />
+        <SectionHeading first dark eyebrow="Slow Drip Reels" title="Watch our reels." />
         <p className="text-sm text-white/60 max-w-sm leading-relaxed">
           Little films from behind the bar. Tap any reel to play it right here.
         </p>
